@@ -309,5 +309,5 @@ export async function claim(ids: string[], withHistory: boolean) {
 export function startSync() {
   addEventListener('online', () => syncSoon(500));
   document.addEventListener('visibilitychange', () => syncSoon(document.visibilityState === 'hidden' ? 0 : 800));
-  setInterval(() => document.visibilityState === 'visible' && syncSoon(0), 90_000);
+  setInterval(() => document.visibilityState === 'visible' && syncSoon(0), 30_000);
 }

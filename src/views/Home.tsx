@@ -1,3 +1,4 @@
+import { OnlyHere } from '../social/Migration';
 import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ArrowRight, BookOpen, Download, HardDrive, Play } from 'lucide-react';
 import { ComicCard, Cover, useTilt } from '../components/ComicCard';
@@ -52,6 +53,7 @@ export function Home() {
           <Billboard slides={slides} />
           <JarvisLine greeting={`${greeting()}${name ? `, ${name}` : ''}.`} text={remark(hero)} />
           <RecapCall />
+          <OnlyHere className="mx-5 mt-6 md:mx-9" />
           {storage && isLow(storage) && (
             <button
               type="button"

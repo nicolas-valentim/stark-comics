@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CircleCheck, CloudAlert, LoaderCircle } from 'lucide-react';
+import { CircleCheck, CloudAlert, LoaderCircle, Smartphone } from 'lucide-react';
 import { account, setAutoUpload } from '../cloud/account';
 import { claim, statusFor, sync, unclaimed } from '../cloud/sync';
 import { retryUpload, transfers } from '../cloud/transfer';
@@ -9,6 +9,25 @@ import { createStore } from '../lib/store';
 
 const migration = createStore<{ open: boolean; ids: string[] | null }>({ open: false, ids: null });
 export const openMigration = () => migration.set({ open: true, ids: null });
+
+/** Aviso para quem tem conta, mas ainda tem HQs que os outros aparelhos não veem. */
+export function OnlyHere({ className = '' }: { className?: string }) {
+  const me = account.use((a) => a.me);
+  const waiting = library.use((l) => l.comics).filter((c) => !c.owner).length;
+  if (!me || !waiting) return null;
+  return (
+    <div className={`flex flex-wrap items-center gap-x-5 gap-y-3 rounded-xl bg-panel p-4 ring-1 ring-line ${className}`}>
+      <Smartphone className="shrink-0 text-gold" />
+      <p className="min-w-0 flex-1 basis-56">
+        {waiting === 1 ? '1 quadrinho está só neste aparelho' : `${waiting} quadrinhos estão só neste aparelho`}
+        <span className="block text-sm text-dim">Envie para a conta e {waiting === 1 ? 'ele aparece' : 'eles aparecem'} nos outros também.</span>
+      </p>
+      <Button variant="primary" onClick={openMigration}>
+        Enviar para a conta
+      </Button>
+    </div>
+  );
+}
 
 /** Leva a biblioteca deste aparelho para a conta: conta, pede autorização, envia e confirma. */
 export function MigrationSheet() {
@@ -58,7 +77,7 @@ export function MigrationSheet() {
           </ul>
           <div className="mt-3">
             {sessions > 0 && <Toggle label="Levar também o histórico de leitura" hint={`${plural(sessions, 'sessão', 'sessões')}, com datas e tempo.`} value={history} onChange={setHistory} />}
-            <Toggle label="Enviar automaticamente o que eu importar" hint="Você pode mudar isso em Ajustes > Conta e nuvem." value={auto} onChange={setAutoUpload} />
+            <Toggle label="Guardar na conta tudo o que eu importar" hint="Você pode mudar isso em Ajustes > Conta e nuvem." value={auto} onChange={setAutoUpload} />
           </div>
           {bytes > free && <p className="mt-3 text-gold">A seleção tem {formatBytes(bytes)} e sua conta tem {formatBytes(free)} livres. O que não couber fica só neste aparelho.</p>}
           <div className="mt-6 flex flex-wrap justify-end gap-3">

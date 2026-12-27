@@ -4,6 +4,7 @@ import { ComicCard, Cover } from '../components/ComicCard';
 import { Button, Empty, IconButton } from '../components/ui';
 import type { Comic } from '../lib/db';
 import { askDelete, fold, formatBytes, library, plural, SORTS, sortComics, statusOf, type SortKey } from '../lib/library';
+import { OnlyHere } from '../social/Migration';
 import { ui } from '../lib/ui-store';
 import { libraryView, type Filter } from './library-view';
 
@@ -49,6 +50,7 @@ export function Library() {
         )}
       </header>
 
+      <OnlyHere className="mt-6" />
       {comics.length > 0 ? (
         <>
           <div className="mt-6 flex flex-wrap gap-3">

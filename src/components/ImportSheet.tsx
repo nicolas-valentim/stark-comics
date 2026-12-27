@@ -3,11 +3,14 @@ import { clearFinished, dismissJob, jobs, pickFiles, retryDuplicate, type Job } 
 import { formatBytes, plural } from '../lib/library';
 import { openComic } from '../lib/open';
 import { ui } from '../lib/ui-store';
-import { Button, IconButton, ProgressBar, Sheet } from './ui';
+import { account, setAutoUpload } from '../cloud/account';
+import { Button, IconButton, ProgressBar, Sheet, Toggle } from './ui';
 
 export function ImportSheet() {
   const open = ui.use((s) => s.importOpen);
   const list = jobs.use((s) => s.list);
+  const me = account.use((a) => a.me);
+  const auto = account.use((a) => a.autoUpload);
   const active = list.some((j) => j.state === 'fila' || j.state === 'ativo');
   const close = () => {
     ui.set({ importOpen: false });
@@ -16,6 +19,16 @@ export function ImportSheet() {
   return (
     <Sheet open={open} onClose={close} title="Importar quadrinhos">
       <DropTarget compact={list.length > 0} />
+      {me && (
+        <div className="mt-3">
+          <Toggle
+            label="Guardar na minha conta"
+            hint={auto ? `Vai para @${me.username} e aparece nos seus outros aparelhos.` : 'O que você importar fica só neste aparelho.'}
+            value={auto}
+            onChange={setAutoUpload}
+          />
+        </div>
+      )}
       {list.length > 0 && (
         <ul className="mt-5 divide-y divide-line">
           {list.map((j) => (

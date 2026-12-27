@@ -74,7 +74,7 @@ export function AccountSettings() {
         <ProgressBar value={Math.min(1, used / quota)} tone={used / quota > 0.9 ? 'gold' : 'blue'} />
       </div>
       {waiting > 0 && <Button onClick={openMigration}><CloudUpload size={19} /> Levar {plural(waiting, 'HQ', 'HQs')} para a conta</Button>}
-      <Toggle label="Enviar para a nuvem o que eu importar" hint="Desligado, HQs novas ficam só neste aparelho." value={autoUpload} onChange={setAutoUpload} />
+      <Toggle label="Guardar na conta o que eu importar" hint="Aparece nos seus outros aparelhos. Desligado, HQs novas ficam só neste." value={autoUpload} onChange={setAutoUpload} />
 
       <div className="pt-2">
         <h3 className="mb-1 text-xl">Quem vê o quê</h3>

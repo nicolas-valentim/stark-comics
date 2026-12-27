@@ -128,6 +128,7 @@ export function Auth() {
               {mode === 'esqueci' && config && !config.email && (
                 <p className="text-gold">Este servidor ainda não envia e-mails. O administrador pode gerar um link de nova senha para você.</p>
               )}
+              {mode === 'criar' && <p className="text-sm text-dim">Os quadrinhos que você importar com a conta aberta ficam guardados nela, só para você, e aparecem nos seus outros aparelhos. Dá para desligar.</p>}
               {f.general && (
                 <p role="alert" className="text-red-ink">
                   {f.general}

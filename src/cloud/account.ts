@@ -8,7 +8,7 @@ export const account = createStore<{
   /** null: este endereço não tem servidor de contas. */
   config?: ServerConfig | null;
   me?: Me;
-  /** HQs novas entram na conta sem perguntar. Só com autorização. */
+  /** HQs importadas com a conta aberta vão para ela. A tela de importação avisa e permite desligar. */
   autoUpload: boolean;
 }>({ ready: false, autoUpload: false });
 
@@ -78,9 +78,9 @@ function sessionEnded() {
 
 const readAuto = (id: string) => {
   try {
-    return localStorage.getItem(`stark-auto-${id}`) === '1';
+    return localStorage.getItem(`stark-auto-${id}`) !== '0';
   } catch {
-    return false;
+    return true;
   }
 };
 export function setAutoUpload(on: boolean) {
@@ -94,7 +94,7 @@ export function setAutoUpload(on: boolean) {
   account.set({ autoUpload: on });
 }
 
-/** Conta que recebe uma HQ importada agora, se o usuário autorizou o envio automático. */
+/** Conta que recebe uma HQ importada agora, se o envio automático está ligado. */
 export const importOwner = () => (account.get().autoUpload ? account.get().me?.id : undefined);
 
 export async function openAccount() {

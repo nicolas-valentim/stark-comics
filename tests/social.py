@@ -100,7 +100,7 @@ def main():
         a1.screenshot(path=OUT / "migracao.png")
         before = a1.evaluate(IDB)
         check("nada sai antes da autorização", not any(c.get("owner") for c in before["comics"]))
-        d.get_by_role("switch", name=re.compile("Enviar automaticamente")).click()
+        check("guardar na conta vem ligado", d.get_by_role("switch", name=re.compile("Guardar na conta")).get_attribute("aria-checked") == "true")
         d.get_by_role("button", name="Autorizar envio de 2").click()
         a1.get_by_role("dialog", name="Migração concluída").wait_for(timeout=30000)
         check("confirma os arquivos enviados", "2 de 2 na nuvem" in a1.get_by_role("dialog", name="Migração concluída").inner_text())
