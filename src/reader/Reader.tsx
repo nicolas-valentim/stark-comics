@@ -309,7 +309,7 @@ function Reader({ comic }: { comic: Comic }) {
   const bar = { duration: 0.22, ease: [0.2, 0.8, 0.3, 1] as const };
 
   return (
-    <div className="fixed inset-0 z-20 bg-bg" onPointerDownCapture={() => setPoke((n) => n + 1)}>
+    <div className="fade-in fixed inset-0 z-20 bg-bg" onPointerDownCapture={() => setPoke((n) => n + 1)}>
       {mode === 'scroll' ? <ScrollView key="scroll" {...shared} /> : <PagedView key="paged" {...shared} double={mode === 'double'} />}
 
       {/* Fio de progresso, visível mesmo com os controles recolhidos */}

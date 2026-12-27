@@ -28,7 +28,7 @@ export function Cover({ comic, className = '' }: { comic: Comic; className?: str
   return (
     <div className={`cover ${className}`}>
       {url ? (
-        <img src={url} alt="" draggable={false} />
+        <img src={url} alt="" draggable={false} decoding="async" />
       ) : (
         <div className="grid h-full place-items-center p-3 text-center font-display text-sm text-dim">{comic.title}</div>
       )}

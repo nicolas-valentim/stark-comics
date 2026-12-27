@@ -54,7 +54,7 @@ export function UnlockPop() {
     <AnimatePresence>
       {def && (
         <motion.div key={def.id} role="dialog" aria-label={`Conquista: ${def.name}`} className="fixed inset-0 z-[85] grid place-items-center overflow-hidden bg-black/80 p-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-          <motion.div aria-hidden="true" className="absolute top-1/2 left-1/2 size-[180vmax]" style={{ x: '-50%', y: '-50%', background: 'repeating-conic-gradient(rgb(255 210 63 / 0.22) 0deg 8deg, transparent 8deg 20deg)', maskImage: 'radial-gradient(circle, black, transparent 55%)' }} animate={{ rotate: 360 }} transition={{ duration: 40, repeat: Infinity, ease: 'linear' }} />
+          <motion.div aria-hidden="true" className="absolute top-1/2 left-1/2 size-[180vmax] will-change-transform" style={{ x: '-50%', y: '-50%', background: 'repeating-conic-gradient(rgb(255 210 63 / 0.22) 0deg 8deg, transparent 8deg 20deg)', maskImage: 'radial-gradient(circle, black, transparent 55%)' }} animate={{ rotate: 360 }} transition={{ duration: 40, repeat: Infinity, ease: 'linear' }} />
           <div className="relative text-center">
             <motion.div initial={{ scale: 0, rotate: -200 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', duration: 1.1, bounce: 0.45 }} className="mx-auto w-fit drop-shadow-[0_0_40px_rgb(255_210_63/0.8)]">
               <Medal id={def.id} on size={190} />

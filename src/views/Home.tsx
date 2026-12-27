@@ -181,7 +181,7 @@ function Slide({ comic: c, near }: { comic: Comic; near: boolean }) {
   const next = status === 'concluida' ? nextIssue(c) : undefined;
   return (
     <article className="relative flex min-h-[27rem] w-full shrink-0 snap-start snap-always items-center overflow-hidden bg-panel md:min-h-[min(62dvh,38rem)]">
-      {art && <img src={art} alt="" draggable={false} className="absolute inset-0 h-full w-full object-cover object-[50%_32%]" />}
+      {art && <img src={art} alt="" draggable={false} decoding="async" className="absolute inset-0 h-full w-full object-cover object-[50%_32%]" />}
       <div className="absolute inset-0 bg-linear-to-r from-bg via-bg/80 to-bg/15" />
       <div className="absolute inset-0 bg-linear-to-t from-bg/80 to-transparent to-40%" />
       <div className="halftone absolute inset-0 opacity-50 [mask-image:linear-gradient(100deg,black,transparent_48%)]" aria-hidden="true" />
@@ -214,7 +214,7 @@ function Telemetry({ comic: c }: { comic: Comic }) {
     <div className="mt-6 max-w-lg">
       <div className="flex h-8 -skew-x-[14deg] items-end gap-[3px]" aria-hidden="true">
         {Array.from({ length: n }, (_, i) => (
-          <span key={i} className={`flex-1 ${i === here && c.lastReadAt ? 'h-full bg-white' : read.has(i) ? 'tube h-3/5' : 'h-2/5 bg-white/30'}`} />
+          <span key={i} className={`flex-1 ${i === here && c.lastReadAt ? 'h-full bg-white' : read.has(i) ? 'h-3/5 bg-blue' : 'h-2/5 bg-white/30'}`} />
         ))}
       </div>
       <p className="mt-2.5 font-display text-xl font-semibold tabular-nums [font-stretch:85%]">

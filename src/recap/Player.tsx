@@ -485,7 +485,7 @@ function Style({ r }: { r: Recap }) {
     <>
       <motion.div
         aria-hidden="true"
-        className="absolute top-1/2 left-1/2 size-[75vmin] rounded-full blur-3xl"
+        className="absolute top-1/2 left-1/2 size-[75vmin] rounded-full blur-3xl will-change-transform"
         style={{ x: '-50%', y: '-50%', background: 'conic-gradient(#00c8ff, #ff2d8a, #ffd23f, #7a0fb0, #00c8ff)' }}
         animate={{ rotate: 360, scale: [1, 1.15, 1] }}
         transition={{ rotate: { duration: 14, repeat: Infinity, ease: 'linear' }, scale: { duration: 5, repeat: Infinity } }}

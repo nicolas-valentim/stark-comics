@@ -71,6 +71,7 @@ export function App() {
           <main ref={main} className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain">
             <TopBar />
             <TopNav view={view} />
+            <div key={view} className="view-in">
             {!ready ? null : error ? (
               <Empty title="Não consegui abrir o armazenamento" action={<Button onClick={() => location.reload()}>Tentar de novo</Button>}>
                 O navegador bloqueou o banco de dados local. Se estiver em aba anônima, abra em uma aba comum.
@@ -94,6 +95,7 @@ export function App() {
             ) : (
               <Home />
             )}
+            </div>
           </main>
           <nav aria-label="Principal" className="glass z-20 flex shrink-0 justify-around border-t border-line pb-[env(safe-area-inset-bottom)] md:hidden">
             {NAV.map(({ view: v, label, Icon }) => (

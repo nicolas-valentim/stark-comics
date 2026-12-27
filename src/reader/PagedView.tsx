@@ -40,7 +40,11 @@ type Gesture =
   | { kind: 'turn'; dir: 1 | -1; sx: number; mode: 'flip' | 'slide' | 'instant'; gain: number }
   | { kind: 'pinch'; d0: number; s0: number; px: number; py: number };
 
-const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+/** Sai com vontade e pousa devagar, como uma folha de papel. */
+const easePage = (t: number) => {
+  const s = t * t * (3 - 2 * t);
+  return s + (1 - (1 - t) ** 3 - s) * 0.35;
+};
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
 
 export function PagedView({ comic, startPage, double, settings: S, api, onPages, onZoom, onTap, onEnd }: Props) {
@@ -93,6 +97,7 @@ export function PagedView({ comic, startPage, double, settings: S, api, onPages,
     engine.current = new FlipEngine(canvasRef.current!);
     return () => {
       ro.disconnect();
+      letGo();
       anim.current?.stop();
       engine.current?.dispose();
       source.dispose();
@@ -101,12 +106,53 @@ export function PagedView({ comic, startPage, double, settings: S, api, onPages,
 
   useEffect(() => {
     const near: number[] = [];
-    for (const i of [index, index + 1, index - 1, index + 2]) near.push(...(spreads[i]?.pages ?? []));
+    for (const i of [index, index + 1, index - 1, index + 2, index + 3]) near.push(...(spreads[i]?.pages ?? []));
     source.keep(near);
     const pages = spreads[index].pages;
     if (!pages.includes(pageRef.current)) pageRef.current = pages[0];
     L.current.onPages(pages);
   }, [index, spreads, source]);
+
+  // Deixa as páginas vizinhas prontas na placa de vídeo, uma por vez e nunca durante uma virada.
+  useEffect(() => {
+    const e = engine.current;
+    if (!e?.ok || !stage || effectiveTransition(S) !== 'flip') return;
+    let live = true;
+    let busy = false;
+    const calm = () => new Promise<void>((ok) => {
+      const wait = () => (turn.current || anim.current ? setTimeout(wait, 60) : ok());
+      wait();
+    });
+    const near = [index, index + 1, index - 1, index + 2].filter((i) => spreads[i]);
+    const parts = near.flatMap((i) => (placements.get(i) ?? place(spreads[i], comic.dims, stage, S.fit, double)).parts);
+    const fill = async () => {
+      if (busy) return;
+      busy = true;
+      for (const part of parts) {
+        const size = e.target(part);
+        const blob = source.blob(part.page);
+        if (!live) break;
+        if (!blob || e.has(part.page, size)) continue;
+        try {
+          const bitmap = await createImageBitmap(blob, { resizeWidth: size.w, resizeHeight: size.h, resizeQuality: 'high' });
+          await calm();
+          if (live) e.upload(part.page, bitmap, size);
+          bitmap.close();
+        } catch {
+          /* sem redimensionamento neste navegador: a virada usa a imagem já aberta */
+        }
+      }
+      busy = false;
+    };
+    e.keep(new Set(parts.map((p) => p.page)));
+    e.onRestored = () => void fill();
+    void fill();
+    const off = source.subscribe(() => void fill());
+    return () => {
+      live = false;
+      off();
+    };
+  }, [index, spreads, placements, stage, S.fit, S.transition, S.animations, double, source, comic.dims]);
 
   /* ---------- Enquadramento ---------- */
 
@@ -168,17 +214,28 @@ export function PagedView({ comic, startPage, double, settings: S, api, onPages,
   function run(ms: number, ease: (t: number) => number, step: (t: number) => void, done: () => void) {
     anim.current?.finish();
     let raf = 0;
-    const t0 = performance.now();
+    let last = 0;
+    let elapsed = 0;
+    let frames = 0;
+    let spent = 0;
     const end = () => {
       cancelAnimationFrame(raf);
       anim.current = null;
     };
     const tick = (now: number) => {
-      const t = Math.min(1, Math.max(0, (now - t0) / ms));
+      // Conta a partir do primeiro quadro, e um quadro atrasado não faz a folha pular.
+      if (last) {
+        elapsed += Math.min(34, now - last);
+        spent += now - last;
+        frames++;
+      }
+      last = now;
+      const t = Math.min(1, elapsed / ms);
       step(ease(t));
       if (t < 1) raf = requestAnimationFrame(tick);
       else {
         end();
+        if (turn.current?.mode === 'flip' && frames > 8) engine.current?.report(spent / frames);
         done();
       }
     };
@@ -195,7 +252,30 @@ export function PagedView({ comic, startPage, double, settings: S, api, onPages,
 
   /* ---------- Virada ---------- */
 
-  const turn = useRef<{ dir: 1 | -1; mode: 'flip' | 'slide'; p: number; skew: number } | null>(null);
+  const turn = useRef<{ dir: 1 | -1; mode: 'flip' | 'slide'; p: number; skew: number; v: number } | null>(null);
+  const drag = useRef<{ goal: number; raf: number; last: number } | null>(null);
+
+  /** A folha persegue o dedo uma vez por quadro, com um leve peso. */
+  function follow(goal: number) {
+    if (drag.current) return void (drag.current.goal = goal);
+    const d = { goal, raf: 0, last: performance.now() };
+    drag.current = d;
+    const tick = (now: number) => {
+      const t = turn.current;
+      if (!t || drag.current !== d) return;
+      const dt = Math.min(50, Math.max(1, now - d.last));
+      d.last = now;
+      const p = t.p + (d.goal - t.p) * (1 - Math.exp(-dt / 38));
+      t.v = t.v * 0.6 + ((p - t.p) / dt) * 0.4;
+      if (Math.abs(p - t.p) > 0.0004) setProgress(p);
+      d.raf = requestAnimationFrame(tick);
+    };
+    d.raf = requestAnimationFrame(tick);
+  }
+  const letGo = () => {
+    if (drag.current) cancelAnimationFrame(drag.current.raf);
+    drag.current = null;
+  };
 
   const showCanvas = (on: boolean) => {
     canvasRef.current!.style.visibility = on ? 'visible' : 'hidden';
@@ -238,7 +318,7 @@ export function PagedView({ comic, startPage, double, settings: S, api, onPages,
       });
       if (ok) used = 'flip';
     }
-    turn.current = { dir, mode: used, p: 0, skew };
+    turn.current = { dir, mode: used, p: 0, skew, v: 0 };
     setProgress(0);
     if (used === 'flip') showCanvas(true);
     return used;
@@ -253,12 +333,16 @@ export function PagedView({ comic, startPage, double, settings: S, api, onPages,
   }
 
   function settle(complete: boolean, fromDrag: boolean) {
+    letGo();
     const t = turn.current!;
     const from = t.p;
     const to = complete ? 1 : 0;
-    const base = t.mode === 'flip' ? 780 : 320;
-    const ms = Math.max(120, (base * (fromDrag ? 0.35 + 0.5 * Math.abs(to - from) : 1)) / L.current.S.flipSpeed);
-    run(ms, fromDrag ? easeOut : easeInOut, (k) => setProgress(from + (to - from) * k), () => {
+    const base = t.mode === 'flip' ? 640 : 300;
+    const ms = Math.max(140, (base * (fromDrag ? 0.4 + 0.6 * Math.abs(to - from) : 1)) / L.current.S.flipSpeed);
+    // Continua na velocidade em que o dedo soltou, sem tranco.
+    const pace = Math.min(3, Math.max(0, (t.v * ms * (complete ? 1 : -1)) / Math.max(0.02, Math.abs(to - from))));
+    const release = (k: number) => (k ** 3 - 2 * k ** 2 + k) * pace + (3 - 2 * k) * k * k;
+    run(ms, fromDrag ? (t.mode === 'flip' ? release : easeOut) : easePage, (k) => setProgress(from + (to - from) * k), () => {
       turn.current = null;
       if (complete) commit(L.current.index + t.dir);
       if (t.mode === 'slide') {
@@ -345,6 +429,7 @@ export function PagedView({ comic, startPage, double, settings: S, api, onPages,
         g = { kind: 'pending', sx: p.x, sy: p.y, t: e.timeStamp };
       } else if (pts.size === 2 && L.current.S.pinch) {
         if (g.kind === 'turn' && turn.current) {
+          letGo();
           setProgress(0);
           settle(false, true);
           anim.current?.finish();
@@ -406,7 +491,7 @@ export function PagedView({ comic, startPage, double, settings: S, api, onPages,
         const f = Math.min(1, Math.max(0, (-(p.x - g.sx) * g.dir * g.gain) / st.w));
         // Avançando, a borda sai da direita; voltando, sai da esquerda.
         const q = FlipEngine.progressForEdge(1 - 2 * f);
-        setProgress(g.mode === 'flip' ? (g.dir > 0 ? q : 1 - FlipEngine.progressForEdge(-1 + 2 * f)) : f);
+        follow(g.mode === 'flip' ? (g.dir > 0 ? q : 1 - FlipEngine.progressForEdge(-1 + 2 * f)) : f);
       }
     };
 
@@ -426,7 +511,7 @@ export function PagedView({ comic, startPage, double, settings: S, api, onPages,
 
       if (was.kind === 'turn') {
         const v = speed().x * -was.dir;
-        const go = !cancelled && (v > 0.35 || (v > -0.25 && (turn.current ? turn.current.p > 0.42 : (was.sx - p.x) * was.dir > 50)));
+        const go = !cancelled && (v > 0.35 || (v > -0.25 && (turn.current ? (drag.current?.goal ?? turn.current.p) > 0.42 : (was.sx - p.x) * was.dir > 50)));
         if (turn.current) settle(go, true);
         else if (go) commit(L.current.index + was.dir);
       } else if (was.kind === 'pan' && !cancelled) {

@@ -5,6 +5,7 @@ import { shrink } from '../lib/images';
 interface Entry {
   url?: string;
   img?: HTMLImageElement;
+  blob?: Blob;
   failed?: boolean;
   dead?: boolean;
 }
@@ -43,6 +44,7 @@ export class PageSource {
       if (!blob) throw new Error('página ausente');
       const url = URL.createObjectURL(blob);
       e.url = url;
+      e.blob = blob;
       const img = new Image();
       img.src = url;
       await img.decode();
@@ -63,6 +65,7 @@ export class PageSource {
 
   image = (p: number) => this.entries.get(p)?.img;
   url = (p: number) => (this.entries.get(p)?.img ? this.entries.get(p)!.url : undefined);
+  blob = (p: number) => (this.entries.get(p)?.img ? this.entries.get(p)!.blob : undefined);
   failed = (p: number) => !!this.entries.get(p)?.failed;
   get loadedCount() {
     return this.entries.size;
