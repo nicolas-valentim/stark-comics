@@ -195,6 +195,7 @@ function JarvisSettings({ s }: { s: S }) {
           <p className="text-sm text-dim">
             {state.state === 'pronta' ? [state.provider, state.model].filter(Boolean).join(', ') : (state.reason ?? 'Aguarde')}
           </p>
+          {state.state === 'pronta' && state.note && <p className="mt-1 text-sm text-dim">{state.note}</p>}
         </div>
         <Button onClick={() => void checkAI()}>
           <RefreshCw size={18} /> Testar

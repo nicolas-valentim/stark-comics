@@ -194,6 +194,8 @@ const link = async (q: Q, user: string, comicId: string, u: { hash: string; byte
   await q.query('update comics set file_hash = $1, file_bytes = $2, file_format = $3, rev = $4 where user_id = $5 and id = $6', [u.hash, u.bytes, u.format, rev, user, comicId]);
 };
 
+const partSize = (bytes: number, n: number) => Math.min(PART, bytes - PART * (n - 1));
+
 /** Abre ou retoma um envio. O `hash` é o SHA-256 da lista de hashes das partes. */
 export async function beginUpload(ctx: Ctx) {
   const c = await own(ctx, ctx.params[0]);
@@ -212,17 +214,30 @@ export async function beginUpload(ctx: Ctx) {
   }
   const [open] = await ctx.db.query('select * from uploads where user_id = $1 and hash = $2', [ctx.user.id, hash]);
   if (open) {
-    const parts = await ctx.db.query('select n from upload_parts where upload_id = $1 order by n', [open.id]);
-    return json({ uploadId: open.id, received: parts.map((p) => p.n) });
+    if (ctx.storage.direct) {
+      const got = await ctx.storage.direct.listParts(fileKey(ctx.user.id, hash), open.storage_id).catch(() => null);
+      if (got) return json({ uploadId: open.id, direct: true, received: got.filter((p) => p.size === partSize(Number(open.bytes), p.n)).map((p) => p.n) });
+      // O armazenamento descartou o envio parado: começa outro.
+      await ctx.db.query('delete from uploads where id = $1', [open.id]);
+    } else {
+      const parts = await ctx.db.query('select n from upload_parts where upload_id = $1 order by n', [open.id]);
+      return json({ uploadId: open.id, received: parts.map((p) => p.n) });
+    }
   }
   if (bytes > ctx.maxFile) throw new ApiError(413, `O arquivo passa do limite de ${Math.round(ctx.maxFile / 1048576)} MB por quadrinho.`, { code: 'arquivo' });
   const u = await usage(ctx, ctx.user);
   const [p] = await ctx.db.query('select coalesce(sum(bytes),0)::bigint as b from uploads where user_id = $1', [ctx.user.id]);
   if (u.used + Number(p.b) + bytes > u.quota) throw new ApiError(413, 'Não cabe no espaço da sua conta.', { code: 'cota' });
+  if (ctx.total) {
+    const [t] = await ctx.db.query(
+      'select (select coalesce(sum(b),0) from (select max(file_bytes) as b from comics where file_hash is not null group by user_id, file_hash) x)::bigint + (select coalesce(sum(bytes),0) from uploads)::bigint as b',
+    );
+    if (Number(t.b) + bytes > ctx.total) throw new ApiError(413, 'O armazenamento deste servidor está cheio. Exclua alguma HQ da nuvem para liberar espaço.', { code: 'cota' });
+  }
   const key = fileKey(ctx.user.id, hash);
   const up = { id: newId(), storage: await ctx.storage.begin(key) };
   await ctx.db.query('insert into uploads values ($1,$2,$3,$4,$5,$6,$7)', [up.id, ctx.user.id, hash, bytes, format, up.storage, Date.now()]);
-  return json({ uploadId: up.id, received: [] });
+  return json({ uploadId: up.id, direct: !!ctx.storage.direct, received: [] });
 }
 
 async function upload(ctx: Ctx) {
@@ -230,6 +245,12 @@ async function upload(ctx: Ctx) {
   if (!u) throw new ApiError(404, 'Envio não encontrado. Ele será recomeçado.', { code: 'envio' });
   return { ...u, bytes: Number(u.bytes), parts: Math.ceil(Number(u.bytes) / PART) };
 }
+
+const isComic = (d: Uint8Array) => {
+  const head = String.fromCharCode(...d.subarray(0, 6));
+  return head.startsWith('PK') || head === 'Rar!\x1a\x07';
+};
+const notComic = () => new ApiError(415, 'Só arquivos CBR, CBZ e ZIP podem ser enviados.', { code: 'formato' });
 
 export async function putPart(ctx: Ctx) {
   const u = await upload(ctx);
@@ -240,17 +261,54 @@ export async function putPart(ctx: Ctx) {
   const hash = sha256(data);
   if (data.length !== want || hash !== ctx.req.headers.get('x-part-hash')) throw new ApiError(422, 'Uma parte chegou danificada. Ela será reenviada.', { code: 'parte' });
   if (n === 1) {
-    const head = String.fromCharCode(...data.subarray(0, 6));
-    if (!head.startsWith('PK') && head !== 'Rar!\x1a\x07') throw new ApiError(415, 'Só arquivos CBR, CBZ e ZIP podem ser enviados.', { code: 'formato' });
+    if (!isComic(data)) throw notComic();
   }
   const etag = await ctx.storage.part(fileKey(ctx.user.id, u.hash), u.storage_id, n, data);
   await ctx.db.query('insert into upload_parts values ($1,$2,$3,$4) on conflict (upload_id, n) do update set hash = $3, etag = $4', [u.id, n, hash, etag]);
   return ok();
 }
 
+/** Endereço assinado para o navegador enviar uma parte direto ao armazenamento. */
+export async function partLink(ctx: Ctx) {
+  const u = await upload(ctx);
+  const n = Number(ctx.params[1]);
+  if (!ctx.storage.direct || n < 1 || n > u.parts) throw bad();
+  return json({ url: await ctx.storage.direct.signPart(fileKey(ctx.user.id, u.hash), u.storage_id, n) });
+}
+
+/** Conclui um envio direto: confere tamanhos no armazenamento e o tipo do arquivo antes de aceitá-lo. */
+async function finishDirect(ctx: Ctx, u: Awaited<ReturnType<typeof upload>>, hashes: unknown[]) {
+  const key = fileKey(ctx.user.id, u.hash);
+  const drop = async (e: ApiError) => {
+    await ctx.storage.abort(key, u.storage_id).catch(() => {});
+    await ctx.db.query('delete from uploads where id = $1', [u.id]);
+    return e;
+  };
+  if (hashes.length !== u.parts || sha256(hashes.join('')) !== u.hash) throw await drop(new ApiError(422, 'O arquivo enviado não confere com o original.', { code: 'envio' }));
+  const got = await ctx.storage.direct!.listParts(key, u.storage_id);
+  if (got.some((p) => p.n > u.parts || p.size > partSize(u.bytes, p.n))) throw await drop(new ApiError(422, 'O arquivo enviado não confere com o original.', { code: 'envio' }));
+  if (got.filter((p) => p.size === partSize(u.bytes, p.n)).length !== u.parts) throw new ApiError(409, 'Ainda faltam partes.', { code: 'parte' });
+  await ctx.storage.finish(key, u.storage_id, got.sort((a, b) => a.n - b.n));
+  const head = new Uint8Array(await new Response(await ctx.storage.read(key, 0, Math.min(5, u.bytes - 1))).arrayBuffer());
+  if (!isComic(head)) {
+    await ctx.storage.remove(key);
+    await ctx.db.query('delete from uploads where id = $1', [u.id]);
+    throw notComic();
+  }
+}
+
 export async function finishUpload(ctx: Ctx) {
   const u = await upload(ctx);
-  const c = await own(ctx, String((await ctx.body()).comicId));
+  const b = await ctx.body();
+  const c = await own(ctx, String(b.comicId));
+  if (ctx.storage.direct && Array.isArray(b.hashes)) {
+    await finishDirect(ctx, u, b.hashes);
+    await ctx.db.tx(async (q) => {
+      await link(q, ctx.user.id, c.id, u);
+      await q.query('delete from uploads where id = $1', [u.id]);
+    });
+    return json({ done: true });
+  }
   const parts = await ctx.db.query<{ n: number; hash: string; etag: string }>('select n, hash, etag from upload_parts where upload_id = $1 order by n', [u.id]);
   if (parts.length !== u.parts) throw new ApiError(409, 'Ainda faltam partes.', { code: 'parte' });
   const key = fileKey(ctx.user.id, u.hash);
@@ -283,6 +341,13 @@ export async function cleanUploads(s: Services) {
 }
 
 /* ---------- Leitura: sempre restrita ao dono ---------- */
+
+/** Endereço assinado para baixar direto do armazenamento. Vazio: baixe pelo servidor. */
+export async function fileLink(ctx: Ctx) {
+  const c = await own(ctx, ctx.params[0]);
+  if (!c.file_hash) throw new ApiError(404, 'Este arquivo ainda não foi enviado para a nuvem.');
+  return json({ url: ctx.storage.direct ? await ctx.storage.direct.signRead(fileKey(ctx.user.id, c.file_hash)) : null });
+}
 
 export async function getFile(ctx: Ctx) {
   const c = await own(ctx, ctx.params[0]);

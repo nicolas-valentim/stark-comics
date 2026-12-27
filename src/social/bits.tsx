@@ -150,14 +150,31 @@ export function AchievementGrid({ list }: { list: AchievementState[] }) {
 
 /* ---------- Portas ---------- */
 
+/** Endereço da versão com servidor, quando esta foi publicada só com arquivos. */
+const FULL: string = import.meta.env.VITE_FULL_URL ?? '';
+
 /** Mostra o conteúdo só com conta; senão explica o que falta. */
 export function NeedsAccount({ what, children }: { what: string; children: ReactNode }) {
   const { ready, config, me } = account.use((a) => a);
   if (me) return children;
-  if (!ready) return null;
+  if (!ready)
+    return (
+      <div className="animate-[aparecer_.4s_4s_both]">
+        <Empty title="Conectando ao servidor">Depois de um tempo parado, ele leva até um minuto para acordar.</Empty>
+      </div>
+    );
   if (platform.artifact || config === null)
     return (
-      <Empty title="Precisa do servidor">
+      <Empty
+        title="Precisa do servidor"
+        action={
+          FULL && !platform.artifact ? (
+            <Button variant="primary" onClick={() => location.assign(FULL)}>
+              Abrir a versão completa
+            </Button>
+          ) : undefined
+        }
+      >
         {what} usa o servidor de contas do STARK COMICS. {platform.artifact ? 'Esta página do Claude não tem servidor: hospede o projeto para ativar.' : 'Este endereço foi publicado sem ele.'} Sua biblioteca, o Recap e as conquistas funcionam aqui normalmente.
       </Empty>
     );

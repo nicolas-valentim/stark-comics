@@ -70,6 +70,23 @@ def split(data):
     return parts, hashes, hashlib.sha256("".join(hashes).encode()).hexdigest()
 
 
+def signature_ok(method, link, env):
+    """Refaz a assinatura com o botocore, no mesmo instante, e compara."""
+    from urllib.parse import parse_qsl, urlsplit, urlunsplit
+    from botocore.auth import S3SigV4QueryAuth
+    from botocore.awsrequest import AWSRequest
+    from botocore.credentials import Credentials
+    u = urlsplit(link)
+    q = dict(parse_qsl(u.query, keep_blank_values=True))
+    base = urlunsplit(u._replace(query="&".join(p for p in u.query.split("&") if not p.startswith("X-Amz-"))))
+    auth = S3SigV4QueryAuth(Credentials(env["S3_ACCESS_KEY_ID"], env["S3_SECRET_ACCESS_KEY"]), "s3", env["S3_REGION"], int(q["X-Amz-Expires"]))
+    req = AWSRequest(method, base)
+    req.context["timestamp"] = q["X-Amz-Date"]
+    auth._modify_request_before_signing(req)
+    sts = auth.string_to_sign(req, auth.canonical_request(req))
+    return auth.signature(sts, req) == q["X-Amz-Signature"]
+
+
 def main():
     data = tempfile.mkdtemp()
     smtp = Controller(Inbox(), hostname="127.0.0.1", port=2525)
@@ -148,19 +165,38 @@ def main():
         blob = pack(18 * 1024 * 1024)
         parts, hs, tree = split(blob)
         begin = lambda c, cid="hq0001", h=tree, n=len(blob): c("POST", f"hqs/{cid}/envio", {"hash": h, "bytes": n, "format": "cbz"})
-        up = begin(ana).json()["uploadId"]
-        put = lambda c, u, n, d=None, h=None: c("PUT", f"envios/{u}/{n}", raw=d if d is not None else parts[n - 1], x_part_hash=h or hs[n - 1])
+        r = begin(ana).json()
+        up, DIRECT = r["uploadId"], bool(r.get("direct"))
+        print("  modo:", "direto ao armazenamento" if DIRECT else "pelo servidor")
+        def put(c, u, n, d=None, h=None):
+            d = d if d is not None else parts[n - 1]
+            if not DIRECT:
+                return c("PUT", f"envios/{u}/{n}", raw=d, x_part_hash=h or hs[n - 1])
+            r = c("POST", f"envios/{u}/{n}/link", {})
+            return requests.put(r.json()["url"], data=d) if r.ok else r
+        end = lambda c, u, cid, hh=None: c("POST", f"envios/{u}/concluir", {"comicId": cid, **({"hashes": hh or hs} if DIRECT else {})})
         check("parte 1", put(ana, up, 1).ok)
-        check("parte corrompida: recusada", put(ana, up, 2, parts[1][:-1] + b"?").status_code == 422)
+        if DIRECT:
+            put(ana, up, 2, parts[1][:-1])
+            check("parte incompleta não conta como recebida", begin(ana).json()["received"] == [1])
+            check("não conclui com parte incompleta", end(ana, up, "hq0001").status_code == 409)
+            link = ana("POST", f"envios/{up}/3/link", {}).json()["url"]
+            check("assinatura confere com a do SDK oficial", signature_ok("PUT", link, env))
+            check("sem as chaves no endereço", env["S3_SECRET_ACCESS_KEY"] not in link)
+        else:
+            check("parte corrompida: recusada", put(ana, up, 2, parts[1][:-1] + b"?").status_code == 422)
         check("outra conta não mexe no envio", put(bia, up, 2).status_code == 404)
         srv.terminate(); srv.wait(); srv = start()
         r = begin(ana).json()
         check("retoma depois de o servidor reiniciar", r["uploadId"] == up and r["received"] == [1], r)
         put(ana, up, 2); put(ana, up, 3)
-        r = ana("POST", f"envios/{up}/concluir", {"comicId": "hq0001"})
+        r = end(ana, up, "hq0001")
         check("conclui", r.ok, r.text[:120])
         got = b"".join(ana2("GET", f"hqs/hq0001/arquivo?parte={i}").content for i in range(1, len(parts) + 1))
         check("baixa idêntico em outro aparelho", got == blob, len(got))
+        lk = ana("GET", "hqs/hq0001/link").json()["url"]
+        check("endereço de leitura", (requests.get(lk, headers={"Range": "bytes=0-99"}).content == blob[:100]) if DIRECT else lk is None)
+        check("outra conta não recebe o endereço", bia("GET", "hqs/hq0001/link").status_code == 404 and anon("GET", "hqs/hq0001/link").status_code == 401)
         check("outra conta: 404", bia("GET", "hqs/hq0001/arquivo").status_code == 404)
         check("sem conta: 401", anon("GET", "hqs/hq0001/arquivo").status_code == 401)
         ana.sync([comic(2)])
@@ -175,7 +211,8 @@ def main():
         check("limite por arquivo", begin(ana, "hq0002", "b" * 64, 31 * 1024 * 1024).json().get("code") == "arquivo")
         t = b"MZ" + os.urandom(100); tp, th, tt = split(t)
         u2 = begin(ana, "hq0002", tt, len(t)).json()["uploadId"]
-        check("só aceita quadrinhos", ana("PUT", f"envios/{u2}/1", raw=t, x_part_hash=th[0]).status_code == 415)
+        r = put(ana, u2, 1, t, th[0])
+        check("só aceita quadrinhos", (end(ana, u2, "hq0002", th) if DIRECT else r).status_code == 415)
         check("capa", ana("PUT", "hqs/hq0001/capa", raw=png).ok and ana2("GET", "hqs/hq0001/capa").content == png and bia("GET", "hqs/hq0001/capa").status_code == 404)
         ana.sync([{**comic(1), "deleted": True}])
         check("excluir uma mantém o arquivo da outra", len(ana("GET", "hqs/hq0002/arquivo?parte=1").content) == PART)
@@ -234,7 +271,7 @@ def main():
         check("excluir conta exige a senha", ana("DELETE", "eu", {"current": "errada"}).status_code == 403)
         u3 = begin(ana, "hq0010").json()["uploadId"]
         for i in range(1, 4): put(ana, u3, i)
-        ana("POST", f"envios/{u3}/concluir", {"comicId": "hq0010"})
+        end(ana, u3, "hq0010")
         check("excluir conta", ana("DELETE", "eu", {"current": "senha-forte-1"}).ok and ana2("GET", "eu").status_code == 401 and caio("GET", f"leitores?u={A}").status_code == 404)
         if not env.get("S3_BUCKET"):
             left = [p for p in Path(data, "objetos").rglob("*") if p.is_file()]

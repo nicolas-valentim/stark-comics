@@ -174,6 +174,7 @@ export function createJarvis(env: Env) {
           configured: !!provider,
           provider: ok ? provider?.name : undefined,
           model: ok ? provider?.model : undefined,
+          note: ok && provider ? env.AI_PRIVACY_NOTE?.slice(0, 300) : undefined,
           needsCode: !!code,
           codeOk: ok,
         };

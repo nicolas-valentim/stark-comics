@@ -61,6 +61,8 @@ export interface JarvisStatus {
   configured: boolean;
   provider?: string;
   model?: string;
+  /** Aviso de privacidade do provedor, mostrado antes de enviar páginas. */
+  note?: string;
   needsCode: boolean;
   codeOk: boolean;
 }

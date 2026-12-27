@@ -1,28 +1,52 @@
-# Plataforma completa no Render: New > Blueprint > este repositório.
-# O disco guarda contas e quadrinhos; sem ele, tudo some a cada publicação.
+# Plataforma completa, sem mensalidade: Render (servidor) + Neon (banco e arquivos) + Gemini (IA).
+# No Render: New > Blueprint > este repositório. O servidor grátis não tem disco, por isso tudo que
+# precisa durar fica no Neon. Passo a passo no README.
 services:
   - type: web
     name: stark-comics
     runtime: docker
-    plan: starter
+    plan: free
+    region: ohio
     healthCheckPath: /api/config
-    disk:
-      name: dados
-      mountPath: /data
-      sizeGB: 10
     envVars:
-      - key: DATA_DIR
-        value: /data
+      # Sem banco e armazenamento externos, o servidor se recusa a subir (perderia as contas).
+      - key: REQUIRE_PERSISTENT
+        value: "1"
       - key: TRUST_PROXY
         value: "1"
+      # O plano grátis do Neon tem 5 GB para os quadrinhos, somando todas as contas.
+      - key: STORAGE_TOTAL_MB
+        value: "4700"
       - key: STORAGE_QUOTA_MB
-        value: "3072"
+        value: "4700"
+      - key: S3_BUCKET
+        value: quadrinhos
+      - key: S3_REGION
+        value: us-east-2
+      - key: AI_PROVIDER
+        value: openai
+      - key: AI_BASE_URL
+        value: https://generativelanguage.googleapis.com/v1beta/openai
+      - key: AI_PROVIDER_LABEL
+        value: Google Gemini
+      - key: AI_MODEL
+        value: gemini-3.8-flash
+      - key: AI_PRIVACY_NOTE
+        value: No plano grátis do Gemini, o Google pode usar o que você envia para melhorar os produtos dele.
+      - key: RATE_LIMIT_PER_MINUTE
+        value: "8"
       - key: SIGNUP_CODE
         generateValue: true
       - key: JARVIS_ACCESS_CODE
         generateValue: true
-      # O Render pergunta estes ao criar. Podem ficar vazios.
-      - key: AI_API_KEY
+      # O Render pede estes ao criar.
+      - key: DATABASE_URL
         sync: false
-      - key: SMTP_URL
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: AI_API_KEY
         sync: false

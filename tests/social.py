@@ -78,7 +78,7 @@ def badge(pg, title):
 
 def main():
     import atexit
-    srv = server(8830, AI_API_KEY="k", AI_BASE_URL="http://127.0.0.1:9922")
+    srv = server(8830, PUBLIC_URL="http://localhost:8830", AI_API_KEY="k", AI_BASE_URL="http://127.0.0.1:9922")
     atexit.register(srv.kill)
     with sync_playwright() as pw:
         ca, a1 = launch(pw, "ana1")
@@ -139,8 +139,8 @@ def main():
                 n["fail"] += 1; return route.abort()
             route.continue_()
         parts = []
-        a1.on("request", lambda r: parts.append(r.url.rsplit("/", 1)[1]) if r.method == "PUT" and "/envios/" in r.url else None)
-        a1.route(re.compile(r"/api/envios/[^/]+/(3|1)$") if not extra else re.compile(r"/api/envios/[^/]+/3$"), flaky)
+        a1.on("request", lambda r: parts.append(re.search(r"partNumber=(\d+)|/(\d+)$", r.url)[0].split("=")[-1].strip("/")) if r.method == "PUT" and ("/envios/" in r.url or "partNumber=" in r.url) else None)
+        a1.route(re.compile(r"(/api/envios/[^/]+/|partNumber=)(3|1)($|&)") if not extra else re.compile(r"(/api/envios/[^/]+/|partNumber=)3($|&)"), flaky)
         importing(a1, big)
         name = "Guerras" if extra else "Herois"
         a1.evaluate("location.hash='biblioteca'")

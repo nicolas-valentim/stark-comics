@@ -103,12 +103,12 @@ async function consent(comic: Comic, pages: number[]): Promise<boolean> {
   const mode = settings.get().imageConsent;
   if (mode === 'always') return true;
   if (mode === 'never') return false;
-  const { provider } = ai.get();
+  const { provider, note } = ai.get();
   return confirmAction({
     title: pages.length === 1 ? `Enviar a página ${pages[0] + 1} para a IA?` : `Enviar ${pages.length} páginas para a IA?`,
     body: `Para falar sobre a história, preciso ver as páginas. Serão enviadas cópias reduzidas de ${
       pages.length === 1 ? `1 página` : `páginas entre a ${pages[0] + 1} e a ${pages.at(-1)! + 1}`
-    } de "${comic.title}" para ${provider ?? 'o provedor de IA'}. Nada depois da página atual é enviado. As anotações ficam guardadas só neste aparelho.`,
+    } de "${comic.title}" para ${provider ?? 'o provedor de IA'}. Nada depois da página atual é enviado. As anotações ficam guardadas só neste aparelho.${note ? ` ${note}` : ''}`,
     confirm: 'Autorizar envio',
     cancel: 'Não enviar',
   });

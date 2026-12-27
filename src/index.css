@@ -281,6 +281,11 @@ input[type='range']::-moz-range-thumb {
   animation: pulse 0.9s ease-in-out infinite alternate;
   animation-delay: calc(var(--i) * -0.23s);
 }
+@keyframes aparecer {
+  from {
+    opacity: 0;
+  }
+}
 @keyframes pulse {
   from {
     transform: scaleY(0.18);

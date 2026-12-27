@@ -86,15 +86,15 @@ async function upload(c: Comic): Promise<boolean> {
     const hash = await hashOf(new Blob([hashes.join('')]));
 
     for (let attempt = 0; ; attempt++) {
-      const begin = await api<{ done?: boolean; uploadId?: string; received?: number[] }>('POST', `hqs/${cloudId(c)}/envio`, { hash, bytes: blob.size, format }, { signal });
+      const begin = await api<{ done?: boolean; uploadId?: string; received?: number[]; direct?: boolean }>('POST', `hqs/${cloudId(c)}/envio`, { hash, bytes: blob.size, format }, { signal });
       if (begin.done) break;
       const got = new Set(begin.received);
       try {
         for (let n = 1; n <= count; n++) {
-          if (!got.has(n)) await sendPart(begin.uploadId!, n, slice(n), hashes[n - 1], signal, (f) => show(c.id, { kind: 'envio', fraction: ((n - 1) * PART + f * slice(n).size) / blob.size }));
+          if (!got.has(n)) await sendPart(begin.uploadId!, n, slice(n), hashes[n - 1], !!begin.direct, signal, (f) => show(c.id, { kind: 'envio', fraction: ((n - 1) * PART + f * slice(n).size) / blob.size }));
           show(c.id, { kind: 'envio', fraction: Math.min(1, (n * PART) / blob.size) });
         }
-        await api('POST', `envios/${begin.uploadId}/concluir`, { comicId: cloudId(c) }, { signal });
+        await api('POST', `envios/${begin.uploadId}/concluir`, { comicId: cloudId(c), hashes: begin.direct ? hashes : undefined }, { signal });
         break;
       } catch (e) {
         // O servidor perdeu ou recusou uma parte: reabre o envio e manda só o que falta.
@@ -126,18 +126,21 @@ async function upload(c: Comic): Promise<boolean> {
 }
 
 /** XMLHttpRequest porque o fetch não informa o progresso do envio. */
-function sendPart(id: string, n: number, data: Blob, hash: string, signal: AbortSignal, onProgress: (f: number) => void) {
+async function sendPart(id: string, n: number, data: Blob, hash: string, direct: boolean, signal: AbortSignal, onProgress: (f: number) => void) {
+  // Direto: a parte vai para o armazenamento por um endereço que vence em minutos.
+  const target = direct ? (await api<{ url: string }>('POST', `envios/${id}/${n}/link`, {}, { signal })).url : `./api/envios/${id}/${n}`;
   return new Promise<void>((resolve, reject) => {
     const x = new XMLHttpRequest();
     const abort = () => x.abort();
     signal.addEventListener('abort', abort, { once: true });
-    x.open('PUT', `./api/envios/${id}/${n}`);
-    x.setRequestHeader('x-part-hash', hash);
+    x.open('PUT', target);
+    if (!direct) x.setRequestHeader('x-part-hash', hash);
     x.setRequestHeader('content-type', 'application/octet-stream');
     x.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
     x.onload = () => {
       signal.removeEventListener('abort', abort);
       if (x.status === 200) return resolve();
+      if (direct) return reject(new ApiFailure(x.status === 404 ? 404 : 503, 'O armazenamento recusou uma parte do arquivo.', undefined, x.status === 404 ? 'envio' : undefined));
       let data: { error?: string; code?: string } = {};
       try {
         data = JSON.parse(x.responseText);
@@ -172,12 +175,18 @@ export async function download(id: string): Promise<boolean> {
   try {
     const { bytes, hash, format } = c.cloudFile;
     const count = Math.ceil(bytes / PART);
+    // Os endereços assinados vencem: a cada nova tentativa, pede outro.
+    let link = (await api<{ url: string | null }>('GET', `hqs/${cloudId(c)}/link`, undefined, { signal: stop.signal })).url;
     const parts: Blob[] = [];
     const hashes: string[] = [];
     for (let n = 1; n <= count; n++) {
       for (let attempt = 0; ; attempt++) {
         try {
-          const r = await fetch(`./api/hqs/${cloudId(c)}/arquivo?parte=${n}`, { signal: stop.signal });
+          if (attempt && link) link = (await api<{ url: string | null }>('GET', `hqs/${cloudId(c)}/link`, undefined, { signal: stop.signal })).url;
+          const range = `bytes=${(n - 1) * PART}-${Math.min(bytes, n * PART) - 1}`;
+          const r = link
+            ? await fetch(link, { headers: { range }, signal: stop.signal, credentials: 'omit' })
+            : await fetch(`./api/hqs/${cloudId(c)}/arquivo?parte=${n}`, { signal: stop.signal });
           if (!r.ok) throw new Error((await r.json().catch(() => null))?.error ?? 'O servidor não entregou o arquivo.');
           const b = await r.blob();
           hashes.push(await hashOf(b));

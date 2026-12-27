@@ -29,6 +29,8 @@ export interface Services {
   mail: Mailer | null;
   env: Env;
   quota: number;
+  /** Limite somado de todas as contas; 0 = sem limite. */
+  total: number;
   maxFile: number;
 }
 

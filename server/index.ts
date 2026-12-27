@@ -25,12 +25,15 @@ const TYPES: Record<string, string> = {
   '.webmanifest': 'application/manifest+json',
 };
 
+// O navegador só pode falar com este servidor e, se houver, com o armazenamento dos quadrinhos.
+const STORAGE = services?.storage.direct && process.env.S3_ENDPOINT ? ` ${new URL(process.env.S3_ENDPOINT).origin}` : '';
+
 const SECURITY = {
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'no-referrer',
   'x-frame-options': 'DENY',
   'content-security-policy':
-    "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; connect-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+    `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; connect-src 'self' blob:${STORAGE}; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`,
 };
 
 const MAX_BODY = 9 * 1024 * 1024; // uma parte de envio (8 MiB) com folga
@@ -104,7 +107,7 @@ server.listen(PORT, () => {
   console.log(`STARK COMICS em http://localhost:${PORT}`);
   console.log(
     services
-      ? `Contas: banco ${services.db.kind === 'postgres' ? 'PostgreSQL' : 'embutido (pasta data)'}, arquivos em ${services.storage.kind === 's3' ? 'S3' : 'pasta data'}, e-mail ${services.mail ? 'ligado' : 'desligado (defina SMTP_URL para recuperar senhas)'}.`
+      ? `Contas: banco ${services.db.kind === 'postgres' ? 'PostgreSQL' : 'embutido (pasta data)'}, arquivos em ${services.storage.kind === 's3' ? `S3${services.storage.direct ? ' (direto do navegador)' : ''}` : 'pasta data'}, e-mail ${services.mail ? 'ligado' : 'desligado (defina SMTP_URL ou BREVO_API_KEY para recuperar senhas)'}.`
       : 'Contas: desligadas.',
   );
   console.log(process.env.AI_API_KEY ? 'J.A.R.V.I.S.: IA configurada.' : 'J.A.R.V.I.S.: modo limitado (sem AI_API_KEY).');

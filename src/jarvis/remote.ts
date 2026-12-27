@@ -29,6 +29,8 @@ export const ai = createStore<{
   state: 'verificando' | 'pronta' | 'limitada';
   provider?: string;
   model?: string;
+  /** Aviso de privacidade do provedor. */
+  note?: string;
   /** Por que está limitada, em uma frase para o usuário. */
   reason?: string;
   needsCode: boolean;
@@ -129,12 +131,12 @@ export async function checkAI() {
     return ai.set({ state: 'pronta', provider: 'Claude, pela sua conta', needsCode: false });
   }
   try {
-    const res = await fetch('./api/jarvis', { headers: headers(), signal: AbortSignal.timeout(8000) });
+    const res = await fetch('./api/jarvis', { headers: headers(), signal: AbortSignal.timeout(90_000) });
     const s = (await res.json()) as JarvisStatus;
     if (typeof s.configured !== 'boolean') throw new Error();
     if (!s.configured) ai.set({ state: 'limitada', needsCode: false, reason: 'Nenhuma IA foi configurada no servidor.' });
     else if (!s.codeOk) ai.set({ state: 'limitada', needsCode: true, reason: 'Informe o código de acesso em Ajustes > J.A.R.V.I.S.' });
-    else ai.set({ state: 'pronta', provider: s.provider, model: s.model, needsCode: s.needsCode });
+    else ai.set({ state: 'pronta', provider: s.provider, model: s.model, note: s.note, needsCode: s.needsCode });
   } catch {
     ai.set({
       state: 'limitada',

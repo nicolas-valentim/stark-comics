@@ -31,8 +31,10 @@ const ROUTES: Route[] = [
   ['POST', at('sync'), library.sync],
   ['POST', at(`hqs/${ID}/envio`), library.beginUpload],
   ['PUT', at(`envios/${ID}/(\\d{1,5})`), library.putPart],
+  ['POST', at(`envios/${ID}/(\\d{1,5})/link`), library.partLink],
   ['POST', at(`envios/${ID}/concluir`), library.finishUpload],
   ['DELETE', at(`envios/${ID}`), library.cancelUpload],
+  ['GET', at(`hqs/${ID}/link`), library.fileLink],
   ['GET', at(`hqs/${ID}/arquivo`), library.getFile],
   ['GET', at(`hqs/${ID}/capa`), library.getCover],
   ['PUT', at(`hqs/${ID}/capa`), library.putCover],
@@ -58,13 +60,17 @@ const ROUTES: Route[] = [
 ];
 
 export async function openServices(env: Env): Promise<Services> {
+  // Hospedagem sem disco: melhor não subir do que aceitar contas que sumiriam no próximo reinício.
+  if (env.REQUIRE_PERSISTENT === '1' && !(env.DATABASE_URL && env.S3_BUCKET))
+    throw new Error('Defina DATABASE_URL e S3_BUCKET: esta hospedagem não tem disco permanente.');
   const mb = (v: string | undefined, d: number) => (Number(v) > 0 ? Number(v) : d) * 1024 * 1024;
   return {
     env,
     db: await openDB(env),
-    storage: openStorage(env),
+    storage: await openStorage(env),
     mail: await openMailer(env),
     quota: mb(env.STORAGE_QUOTA_MB, 5120),
+    total: Number(env.STORAGE_TOTAL_MB) > 0 ? mb(env.STORAGE_TOTAL_MB, 0) : 0,
     maxFile: mb(env.MAX_FILE_MB, 1024),
   };
 }
