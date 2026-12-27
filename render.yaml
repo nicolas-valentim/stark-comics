@@ -1,0 +1,28 @@
+# Plataforma completa no Render: New > Blueprint > este repositório.
+# O disco guarda contas e quadrinhos; sem ele, tudo some a cada publicação.
+services:
+  - type: web
+    name: stark-comics
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/config
+    disk:
+      name: dados
+      mountPath: /data
+      sizeGB: 10
+    envVars:
+      - key: DATA_DIR
+        value: /data
+      - key: TRUST_PROXY
+        value: "1"
+      - key: STORAGE_QUOTA_MB
+        value: "3072"
+      - key: SIGNUP_CODE
+        generateValue: true
+      - key: JARVIS_ACCESS_CODE
+        generateValue: true
+      # O Render pergunta estes ao criar. Podem ficar vazios.
+      - key: AI_API_KEY
+        sync: false
+      - key: SMTP_URL
+        sync: false

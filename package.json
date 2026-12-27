@@ -1,0 +1,52 @@
+{
+  "name": "stark-comics",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "vite",
+    "dev:server": "tsx watch --env-file-if-exists=.env server/index.ts",
+    "typecheck": "tsc --noEmit",
+    "build": "vite build && npm run build:server",
+    "build:server": "esbuild server/index.ts server/cli.ts --bundle --platform=node --format=esm --packages=external --outdir=dist-server --out-extension:.js=.mjs",
+    "start": "node --env-file-if-exists=.env dist-server/index.mjs",
+    "test": "python3 tests/e2e.py",
+    "migrate": "node --env-file-if-exists=.env dist-server/cli.mjs migrate",
+    "reset-link": "node --env-file-if-exists=.env dist-server/cli.mjs reset-link",
+    "reports": "node --env-file-if-exists=.env dist-server/cli.mjs reports"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "aws4fetch": "^1.0.20",
+    "nodemailer": "^11.4.0",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@fontsource-variable/hanken-grotesk": "^6.0.0",
+    "@fontsource-variable/saira": "^6.0.0",
+    "@fontsource/bangers": "^6.0.0",
+    "@fontsource/comic-neue": "^6.0.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/nodemailer": "^8.0.2",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "@zip.js/zip.js": "^2.29.0",
+    "esbuild": "^0.28.2",
+    "idb": "^8.0.4",
+    "lucide-react": "^1.96.0",
+    "motion": "^15.0.3",
+    "node-unrar-js": "^2.0.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

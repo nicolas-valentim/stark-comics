@@ -1,0 +1,300 @@
+@import '@fontsource-variable/saira/wdth.css';
+@import '@fontsource-variable/hanken-grotesk/wght.css';
+@import '@fontsource/bangers/latin-400.css';
+@import '@fontsource/comic-neue/latin-700.css';
+@import 'tailwindcss';
+
+@theme inline {
+  --font-display: 'Saira Variable', system-ui, sans-serif;
+  --font-sans: 'Hanken Grotesk Variable', system-ui, sans-serif;
+  --font-sfx: 'Bangers', 'Saira Variable', sans-serif;
+  --font-balloon: 'Comic Neue', 'Hanken Grotesk Variable', sans-serif;
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-dim: var(--dim);
+  --color-red: var(--red);
+  --color-red-ink: var(--red-ink);
+  --color-blue: var(--blue);
+  --color-gold: var(--gold);
+}
+
+/* Ciano: a marca, o progresso e o J.A.R.V.I.S. Vermelho: ação principal. Amarelo: recordatórios e favoritos. */
+:root {
+  --bg: #05070d;
+  --panel: #0b101a;
+  --raised: #142033;
+  --line: #22324b;
+  --ink: #f1f7ff;
+  --dim: #9aabc2;
+  --red: #f0142f;
+  --red-ink: #ff5f70;
+  --blue: #00c8ff;
+  --gold: #ffd23f;
+  --glow: rgb(0 200 255 / 0.55);
+  color-scheme: dark;
+}
+:root[data-theme='oled'] {
+  --bg: #000;
+  --panel: #080a0f;
+  --raised: #14181f;
+  --line: #262d38;
+}
+:root[data-theme='blindagem'] {
+  --bg: #120507;
+  --panel: #1e090c;
+  --raised: #341218;
+  --line: #57212a;
+  --dim: #c3a6a6;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.5;
+    overflow: hidden;
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-stretch: 72%;
+    font-weight: 800;
+    line-height: 1.02;
+    text-transform: uppercase;
+    text-wrap: balance;
+  }
+  button,
+  [role='button'] {
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  :focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--red) 60%, transparent);
+  }
+}
+
+@utility glass {
+  background: color-mix(in srgb, var(--panel) 82%, transparent);
+  backdrop-filter: blur(18px) saturate(1.3);
+}
+
+/* Botão inclinado com brilho de neon. A placa é o ::before: o texto continua reto. */
+@utility slant {
+  position: relative;
+  isolation: isolate;
+  font-family: var(--font-display);
+  font-stretch: 78%;
+  font-weight: 700;
+  text-transform: uppercase;
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    transform: skewX(-14deg);
+    background: var(--plate, var(--red));
+    box-shadow: 0 0 22px color-mix(in srgb, var(--plate, var(--red)) 60%, transparent);
+    transition: box-shadow 0.18s;
+  }
+  &:hover::before {
+    box-shadow: 0 0 36px var(--plate, var(--red));
+  }
+}
+
+/* Retícula de impressão */
+@utility halftone {
+  background-image: radial-gradient(circle, var(--dot, var(--blue)) 1.6px, transparent 1.9px);
+  background-size: 11px 11px;
+}
+
+/* Recordatório: a caixa do narrador */
+@utility caption {
+  display: inline-block;
+  background: var(--gold);
+  color: #10131a;
+  font-family: var(--font-balloon);
+  font-weight: 700;
+  line-height: 1.2;
+  padding: 0.45em 0.8em;
+  border: 2px solid #10131a;
+  box-shadow: 4px 4px 0 rgb(0 0 0 / 0.75);
+  transform: rotate(-1.2deg);
+}
+
+/* Balão de fala com rabicho à esquerda */
+@utility balloon {
+  position: relative;
+  background: #f7fbff;
+  color: #10131a;
+  font-family: var(--font-balloon);
+  font-weight: 700;
+  border-radius: 24px / 22px;
+  padding: 0.7em 1.2em;
+  &::before {
+    content: '';
+    position: absolute;
+    left: -15px;
+    bottom: 13px;
+    border: solid transparent;
+    border-width: 4px 20px 15px 0;
+    border-right-color: #f7fbff;
+  }
+}
+
+/* Explosão de onomatopeia */
+@utility burst {
+  font-family: var(--font-sfx);
+  text-transform: uppercase;
+  clip-path: polygon(50% 0, 60% 17%, 76% 5%, 77% 23%, 97% 20%, 87% 37%, 100% 50%, 86% 60%, 96% 80%, 77% 77%, 74% 96%, 60% 82%, 49% 100%, 40% 83%, 24% 95%, 23% 77%, 4% 81%, 14% 62%, 0 50%, 14% 38%, 3% 20%, 23% 23%, 26% 4%, 41% 18%);
+}
+
+/* Tubo de neon */
+@utility tube {
+  background: var(--blue);
+  box-shadow: 0 0 6px var(--blue), 0 0 20px var(--glow);
+}
+
+@utility no-bar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Controle deslizante com área de toque grande */
+input[type='range'] {
+  appearance: none;
+  width: 100%;
+  height: 44px;
+  background: transparent;
+  touch-action: none;
+  cursor: pointer;
+}
+input[type='range']::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(to right, var(--blue) var(--fill, 0%), var(--line) var(--fill, 0%));
+}
+input[type='range']::-moz-range-track {
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(to right, var(--blue) var(--fill, 0%), var(--line) var(--fill, 0%));
+}
+input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 26px;
+  height: 26px;
+  margin-top: -10px;
+  border-radius: 7px;
+  background: var(--ink);
+  border: 7px solid var(--ink);
+  background-clip: padding-box;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.5), 0 0 14px var(--glow), inset 0 0 0 6px var(--blue);
+}
+input[type='range']::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--blue);
+  border: 6px solid var(--ink);
+}
+
+/* ---------- Capa como objeto físico ---------- */
+
+.cover {
+  position: relative;
+  aspect-ratio: 0.655;
+  border-radius: 2px 5px 5px 2px;
+  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(var(--ty, 0));
+  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.3, 1), box-shadow 0.28s;
+  box-shadow:
+    1px 0 0 #c9c5bc,
+    2px 0 0 #8c8982,
+    3px 0 0 #c9c5bc,
+    4px 0 0 #77746e,
+    10px 14px 26px rgb(0 0 0 / 0.55);
+  background: var(--raised);
+}
+.cover > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
+/* Vinco da lombada e reflexo do papel cuchê */
+.cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    linear-gradient(to right, rgb(255 255 255 / 0.22) 0, rgb(0 0 0 / 0.28) 2.2%, rgb(255 255 255 / 0.1) 4%, transparent 9%),
+    radial-gradient(circle at var(--gx, 80%) var(--gy, 0%), rgb(255 255 255 / 0.16), transparent 45%);
+}
+@media (hover: hover) {
+  .cover-hit:hover .cover {
+    --ty: -6px;
+    box-shadow: 0 0 0 2px var(--blue), 0 0 30px var(--glow), 10px 14px 26px rgb(0 0 0 / 0.55);
+  }
+}
+
+/* No toque não existe hover: o contorno acende enquanto o dedo está na capa. */
+.cover-hit:active .cover {
+  box-shadow: 0 0 0 2px var(--blue), 0 0 30px var(--glow);
+}
+
+/* Tira de quadrinhos: quadros com cortes tortos e calhas entre eles */
+.strip > * {
+  clip-path: polygon(var(--a, 0) 0, 100% 0, calc(100% - var(--b, 0px)) 100%, 0 100%);
+}
+
+/* ---------- J.A.R.V.I.S. ---------- */
+
+.pulse i {
+  display: block;
+  width: 3px;
+  border-radius: 2px;
+  background: currentColor;
+  height: 100%;
+  transform: scaleY(var(--h));
+}
+.pulse[data-active='true'] i {
+  animation: pulse 0.9s ease-in-out infinite alternate;
+  animation-delay: calc(var(--i) * -0.23s);
+}
+@keyframes pulse {
+  from {
+    transform: scaleY(0.18);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+.no-anim *,
+.no-anim *::before,
+.no-anim *::after {
+  transition-duration: 0s !important;
+}
+.no-anim .pulse i {
+  animation: none;
+}

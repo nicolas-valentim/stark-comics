@@ -1,0 +1,7 @@
+node_modules
+dist
+dist-server
+.env
+tests/out
+data
+__pycache__
