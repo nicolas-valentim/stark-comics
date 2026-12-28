@@ -125,7 +125,17 @@ function openaiCompatible(env: Env): Provider {
               : t.text,
         })),
       ];
-      const r = await post(`${base}/chat/completions`, { authorization: `Bearer ${env.AI_API_KEY}` }, { model, messages }, signal);
+      // Cada modelo tem a própria cota grátis: esgotou ou saiu do ar, tenta o próximo da lista.
+      const models = [model, ...(env.AI_FALLBACK_MODELS ?? '').split(',').map((m) => m.trim()).filter(Boolean)];
+      let r;
+      for (let i = 0; ; i++) {
+        try {
+          r = await post(`${base}/chat/completions`, { authorization: `Bearer ${env.AI_API_KEY}` }, { model: models[i], messages }, signal);
+          break;
+        } catch (e) {
+          if (!(e instanceof ProviderError) || ![404, 429, 500, 502, 503].includes(e.status) || i === models.length - 1) throw e;
+        }
+      }
       return { text: r.choices?.[0]?.message?.content ?? '', sources: [] };
     },
   };

@@ -110,6 +110,9 @@ function parse(raw: unknown): JarvisRequest {
   const context: JarvisContext = {};
   if (c.userName) context.userName = str(c.userName, 60);
   if (c.stats) context.stats = str(c.stats, 2000);
+  if (c.now) context.now = str(c.now, 80);
+  if (Array.isArray(c.memory)) context.memory = c.memory.filter((x): x is string => typeof x === 'string').slice(0, 40).map((x) => x.slice(0, 160));
+  context.canSearch = c.canSearch === true;
   if (c.library)
     context.library = arr(c.library, LIMITS.library).map((x) => ({
       title: str(x.title, 160),

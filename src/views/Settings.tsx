@@ -228,6 +228,28 @@ function JarvisSettings({ s }: { s: S }) {
         </form>
       )}
       <Toggle label="Assistente ativado" value={s.jarvisEnabled} onChange={(jarvisEnabled) => settings.set({ jarvisEnabled })} />
+      <Toggle label="Falar as respostas" hint="Usa a voz do próprio aparelho." value={s.jarvisVoice} onChange={(jarvisVoice) => settings.set({ jarvisVoice })} />
+      <Toggle
+        label="Pesquisar na Wikipédia"
+        hint="Para explicar personagens, equipes e autores. Só o termo pesquisado sai do aparelho."
+        value={s.webKnowledge}
+        onChange={(webKnowledge) => settings.set({ webKnowledge })}
+      />
+      <div>
+        <p>O que ele lembra de você</p>
+        {s.jarvisMemory.length ? (
+          <ul className="mt-2">
+            {s.jarvisMemory.map((x) => (
+              <li key={x} className="flex items-center gap-3 border-b border-line py-1">
+                <span className="min-w-0 flex-1 break-words">{x}</span>
+                <Button onClick={() => settings.set({ jarvisMemory: s.jarvisMemory.filter((y) => y !== x) })}>Esquecer</Button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-1 text-sm text-dim">Nada ainda. Diga a ele, por exemplo: "lembre que eu gosto do Thor".</p>
+        )}
+      </div>
       <Toggle label="Botão flutuante" value={s.jarvisButton} onChange={(jarvisButton) => settings.set({ jarvisButton })} />
       <Toggle label="Animação de inicialização" value={s.jarvisIntro} onChange={(jarvisIntro) => settings.set({ jarvisIntro })} />
     </Section>
@@ -237,7 +259,7 @@ function JarvisSettings({ s }: { s: S }) {
 function Privacy({ s }: { s: S }) {
   return (
     <Section title="Privacidade">
-      <p className="text-dim">Sem conta, quadrinhos e progresso ficam só neste aparelho. O J.A.R.V.I.S. e o Stark Insights usam a internet quando você pede algo que exige IA.</p>
+      <p className="text-dim">Sem conta, quadrinhos e progresso ficam só neste aparelho. O J.A.R.V.I.S. e o Stark Insights usam a internet quando você pede algo que exige IA ou pesquisa.</p>
       <Choice label="Enviar páginas para a IA">
         <Segmented
           label="Enviar páginas para a IA"

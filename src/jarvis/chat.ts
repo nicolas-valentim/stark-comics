@@ -10,7 +10,10 @@ import { calendar, thisWeek } from '../lib/reading-stats';
 import { buildRecap } from '../recap/data';
 import { confirmAction } from '../lib/ui-store';
 import { ai, AIError, askAI, checkAI, describePages, type ShippedImage } from './remote';
-import { runCommand } from './commands';
+import { runCommand, type Reply } from './commands';
+import { answerFromWiki, canSearch, parseQuestion, researchFor, wouldSpoil } from './knowledge';
+import { fixTypos, remember, runSkill } from './skills';
+import { speak } from './voice';
 
 interface Chat {
   open: boolean;
@@ -64,6 +67,12 @@ function push(m: Omit<ChatMessage, 'id' | 'at'>) {
   void db()
     .then((d) => d.put('conversations', next))
     .catch(() => {});
+}
+
+/** Resposta final: guarda na conversa e, se a voz estiver ligada, fala. */
+function reply(m: Omit<ChatMessage, 'id' | 'at' | 'role'>) {
+  push({ role: 'assistant', ...m });
+  speak(m.text);
 }
 
 export const stop = () => abort?.abort();
@@ -163,6 +172,9 @@ function context(comic: Comic | undefined, limit: number, notes: PageNote[]): Ja
       notes: notes.map((n) => ({ page: n.page + 1, text: n.text })),
     },
     stats: s.shareLibrary ? statsLine() : undefined,
+    memory: s.jarvisMemory.length ? s.jarvisMemory : undefined,
+    now: new Date().toLocaleString('pt-BR', { dateStyle: 'full', timeStyle: 'short' }),
+    canSearch: canSearch(),
     library: s.shareLibrary
       ? library.get().comics.slice(0, 400).map((c) => ({
           title: c.title,
@@ -188,7 +200,7 @@ function limited(story: boolean): string {
   const why = ai.get().reason ?? 'A IA não está disponível.';
   return `Estou em modo limitado: ${why.charAt(0).toLowerCase()}${why.slice(1).replace(/\.$/, '')}. ${
     story ? 'Sem ela não consigo ver nem resumir as páginas, e prefiro não inventar.' : 'Essa pergunta precisa dela, e prefiro não inventar uma resposta.'
-  }\n\nContinuo abrindo HQs, consultando seu progresso e controlando o leitor.`;
+  }\n\nSem ela eu ainda explico personagens, autores e equipes, recomendo o que ler e controlo o leitor.`;
 }
 
 const ERRORS: Partial<Record<AIError['code'], string>> = {
@@ -200,6 +212,36 @@ const ERRORS: Partial<Record<AIError['code'], string>> = {
   cancelado: 'Interrompido.',
 };
 
+/** Responde sem IA: habilidades, comandos e, por último, a mesma frase sem erros de digitação. */
+async function solve(text: string, withAI: boolean): Promise<Reply | null> {
+  const direct = (await runSkill(text, withAI)) ?? (await runCommand(text));
+  if (direct && !/^Não encontrei/.test(direct.text)) return direct;
+  const fixed = fixTypos(text);
+  return fixed ? ((await runSkill(fixed, withAI)) ?? (await runCommand(fixed))) : direct;
+}
+
+const EXPLICIT = /^(?:pesquis\w*|(?:busqu?\w*|procur\w*) (?:na )?(?:web|internet|wikipedia))\b/;
+
+/** Pesquisa na Wikipédia. Falhas de rede viram null: outra resposta assume. */
+async function wiki(text: string, signal: AbortSignal): Promise<Reply | null> {
+  if (!canSearch()) return null;
+  const spoiler = text.match(/^pesquisar com spoiler (.+)$/i);
+  const q = spoiler ? { topic: spoiler[1], facet: 'geral' as const } : parseQuestion(text);
+  if (!q) return null;
+  chat.set({ busy: `Pesquisando ${q.topic}` });
+  try {
+    return await answerFromWiki(q, signal, !!spoiler);
+  } catch {
+    if (signal.aborted) throw new AIError('cancelado', 'Cancelado.');
+    return null;
+  }
+}
+
+const MARK = /\[\[\s*(comando|pesquisar|lembrar|sugest[aã]o)\s*:\s*([^\]]+)\]\]/gi;
+const marks = (s: string, kind: RegExp) => [...s.matchAll(MARK)].filter((m) => kind.test(m[1])).map((m) => m[2].trim());
+/** Só guarda uma lembrança se a própria pessoa falou de si ou pediu. */
+const ABOUT_ME = /lembr|guard|anot|nao esque|prefiro|gosto|adoro|amo|odeio|detesto|favorit|\bmeu\b|\bminha\b|\bsou\b/;
+
 export async function send(text: string, opts: { readOnly?: boolean } = {}) {
   text = text.trim();
   if (!text || chat.get().busy) return;
@@ -208,8 +250,21 @@ export async function send(text: string, opts: { readOnly?: boolean } = {}) {
   abort = new AbortController();
   const { signal } = abort;
   try {
-    const local = opts.readOnly ? null : await runCommand(text);
-    if (local) return push({ role: 'assistant', source: 'local', ...local });
+    if (!opts.readOnly) {
+      // Pedido explícito de pesquisa vem antes: "pesquise" não é procurar na biblioteca.
+      const asked = fold(text);
+      if (EXPLICIT.test(asked)) {
+        const found = /\b(na|minha) (minha )?biblioteca\b/.test(asked) ? null : await wiki(text, signal);
+        if (found) return reply({ source: 'local', ...found });
+      }
+      const withAI = ai.get().state === 'pronta';
+      const local = await solve(text, withAI);
+      if (local) return reply({ source: 'local', ...local });
+      if (!withAI) {
+        const found = await wiki(text, signal);
+        if (found) return reply({ source: 'local', ...found });
+      }
+    }
 
     const open = findComic(reading.get().comicId);
     const story = opts.readOnly || (STORY.test(fold(text)) && (!!open || /resum|parei|ate aqui|ate agora/.test(fold(text))));
@@ -217,7 +272,7 @@ export async function send(text: string, opts: { readOnly?: boolean } = {}) {
     const limit = open ? currentPage() : (comic?.lastPage ?? 0);
 
     if (ai.get().state !== 'pronta') await checkAI();
-    if (ai.get().state !== 'pronta') return push({ role: 'assistant', source: 'local', text: limited(!!story) });
+    if (ai.get().state !== 'pronta') return reply({ source: 'local', text: limited(!!story) });
 
     const images: ShippedImage[] = [];
     let refused = false;
@@ -256,18 +311,50 @@ export async function send(text: string, opts: { readOnly?: boolean } = {}) {
       .filter((m) => m.source !== 'erro')
       .slice(-16)
       .map((m) => ({ role: m.role, text: m.text }));
-    const answer = await askAI(turns, context(comic, limit, notes), images, signal);
+    const links: NonNullable<ChatMessage['links']> = [];
+    const ctx = context(comic, limit, notes);
+    let answer = await askAI(turns, ctx, images, signal);
+    // A IA pode pedir pesquisas; o que foi achado volta para ela concluir.
+    for (let step = 0; step < 2; step++) {
+      const topics = marks(answer, /pesquisar/i).slice(0, 2);
+      if (!topics.length || !canSearch()) break;
+      const parts: string[] = [];
+      for (const topic of topics) {
+        chat.set({ busy: `Pesquisando ${topic}` });
+        if (comic && wouldSpoil(topic)) {
+          parts.push(`${topic}: o resumo não foi aberto, porque o usuário ainda está lendo essa história.`);
+          continue;
+        }
+        const r = await researchFor(topic, signal).catch(() => null);
+        if (signal.aborted) throw new AIError('cancelado', 'Cancelado.');
+        if (r) links.push({ title: `Wikipédia: ${r.article.title}`, url: r.article.url });
+        parts.push(r ? `${r.article.title}:\n${r.text.slice(0, topics.length > 1 ? 2400 : 3600)}` : `${topic}: nada encontrado.`);
+      }
+      chat.set({ busy: 'Pensando' });
+      turns.push({ role: 'assistant', text: answer }, { role: 'user', text: `<resultados>\n${parts.join('\n\n').replaceAll('<', '‹')}\n</resultados>\nAgora responda à minha pergunta anterior.` });
+      answer = await askAI(turns, { ...ctx, canSearch: step < 1 }, images, signal);
+    }
 
     // Comandos pedidos pela IA passam pelo mesmo interpretador local, sem os que alteram dados.
-    const commands = [...answer.matchAll(/\[\[\s*comando:\s*([^\]]+)\]\]/gi)].slice(0, 2).map((m) => m[1].trim());
-    const clean = answer.replace(/\[\[\s*comando:[^\]]*\]\]/gi, '').trim();
     const results: string[] = [];
-    for (const c of commands) {
+    for (const c of marks(answer, /comando/i).slice(0, 2)) {
       const r = await runCommand(c, true);
       if (r) results.push(r.text);
     }
-    push({ role: 'assistant', source: 'ia', text: clean || results.join('\n') || 'Feito.' });
+    const saved = ABOUT_ME.test(fold(text)) ? marks(answer, /lembrar/i).slice(0, 1).map(remember).filter(Boolean) : [];
+    const clean = answer.replace(MARK, '').replace(/\n{3,}/g, '\n\n').trim();
+    reply({
+      source: 'ia',
+      text: `${clean || results.join('\n') || (saved.length ? '' : 'Feito.')}${saved.length ? `\n\nGuardado: ${saved[0]}.` : ''}`.trim(),
+      actions: marks(answer, /sugest/i).slice(0, 2).map((x) => ({ label: x.slice(0, 80), command: x.slice(0, 200) })),
+      links: [...new Map(links.map((l) => [l.url, l])).values()],
+    });
   } catch (e) {
+    // IA fora do ar ou sem cota: ainda dá para responder com o que há aqui.
+    if (!opts.readOnly && !(e instanceof AIError && e.code === 'cancelado')) {
+      const plan = await solve(text, false).then((r) => r ?? wiki(text, signal)).catch(() => null);
+      if (plan) return reply({ source: 'local', ...plan });
+    }
     const code = e instanceof AIError ? e.code : undefined;
     const wait = e instanceof AIError ? e.retryAfter : undefined;
     push({

@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowUp, History, Image, ScanEye, Square, SquarePen, Trash2, X } from 'lucide-react';
+import { ArrowUp, ExternalLink, History, Image, Mic, ScanEye, Square, SquarePen, Trash2, Volume2, VolumeX, X } from 'lucide-react';
 import { IconButton } from '../components/ui';
 import { formatWhen } from '../lib/library';
 import { reading } from '../lib/reading';
@@ -9,6 +9,8 @@ import { settings } from '../lib/settings';
 import { chat, currentConversation, deleteConversation, newConversation, openConversation, send, stop } from './chat';
 import { suggestions } from './commands';
 import { ai, checkAI } from './remote';
+import { canListen, canSpeak, cancelListening, hush, listen, stopListening, voice } from './voice';
+import { toast } from '../lib/ui-store';
 
 const HEIGHTS = [0.4, 0.75, 1, 0.6, 0.3];
 
@@ -67,13 +69,19 @@ function Panel() {
   const root = useRef<HTMLElement>(null);
   const close = () => chat.set({ open: false });
   const ready = state.state === 'pronta';
+  const { listening, heard, speaking } = voice.use((s) => s);
+  const aloud = settings.use((s) => s.jarvisVoice);
 
   useEffect(() => {
     introduced = true;
     const t = setTimeout(() => setIntro(false), 1500);
     if (ai.get().state !== 'pronta') void checkAI();
     root.current?.focus();
-    return () => clearTimeout(t);
+    return () => {
+      clearTimeout(t);
+      cancelListening();
+      hush();
+    };
   }, []);
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end' });
@@ -81,6 +89,7 @@ function Panel() {
 
   const submit = (t: string) => {
     if (!t.trim() || busy) return;
+    hush();
     setText('');
     setListing(false);
     void send(t);
@@ -104,14 +113,26 @@ function Panel() {
     >
       <header className="flex items-center gap-3 border-b border-line py-2 pr-2 pl-5">
         <span className="text-blue">
-          <Pulse active={!!busy || intro} className="h-7" />
+          <Pulse active={!!busy || intro || listening || speaking} className="h-7" />
         </span>
         <div className="min-w-0 flex-1 pl-1">
           <h2 className="text-2xl">J.A.R.V.I.S.</h2>
           <p className="truncate text-sm text-dim">
-            {ready ? `IA conectada: ${state.model ?? state.provider}` : state.state === 'verificando' ? 'Verificando conexão' : 'Modo limitado: comandos locais'}
+            {ready ? `IA conectada: ${state.model ?? state.provider}` : state.state === 'verificando' ? 'Verificando conexão' : 'Sem IA ligada'}
           </p>
         </div>
+        {canSpeak && (
+          <IconButton
+            label={aloud ? 'Parar de falar as respostas' : 'Falar as respostas'}
+            active={aloud}
+            onClick={() => {
+              if (aloud) hush();
+              settings.set({ jarvisVoice: !aloud });
+            }}
+          >
+            {aloud ? <Volume2 size={21} /> : <VolumeX size={21} />}
+          </IconButton>
+        )}
         <IconButton label="Nova conversa" onClick={() => (newConversation(), setListing(false))}>
           <SquarePen size={21} />
         </IconButton>
@@ -148,7 +169,7 @@ function Panel() {
                 <p className="text-xl">Às ordens. Em que posso ajudar?</p>
                 {!ready && state.state !== 'verificando' && (
                   <p className="mt-3 text-[15px] text-dim">
-                    {state.reason} Sem ela, atendo comandos do aplicativo e consultas à sua biblioteca.
+                    Explico personagens, recomendo leituras e cuido da sua biblioteca. Para conversa livre e resumos das páginas, falta ligar a IA.
                   </p>
                 )}
                 <div className="mt-6 flex flex-col items-start gap-2">
@@ -173,6 +194,15 @@ function Panel() {
                   ) : (
                     <div className={m.source === 'erro' ? 'text-red-ink' : ''}>
                       <Rich text={m.text} />
+                      {!!m.links?.length && (
+                        <p className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                          {m.links.filter((l) => l.url.startsWith('https://')).map((l) => (
+                            <a key={l.url} href={l.url} target="_blank" rel="noreferrer" className="inline-flex min-h-8 items-center gap-1.5 text-dim underline decoration-line underline-offset-4 hover:text-blue">
+                              {l.title} <ExternalLink size={14} />
+                            </a>
+                          ))}
+                        </p>
+                      )}
                       {!!m.actions?.length && (
                         <div className="mt-3 flex flex-wrap gap-2">
                           {m.actions.map((a) => (
@@ -231,7 +261,8 @@ function Panel() {
           className="flex items-end gap-2 rounded-xl bg-bg p-1.5 pl-4 ring-1 ring-line focus-within:ring-2 focus-within:ring-blue"
         >
           <textarea
-            value={text}
+            value={listening ? heard : text}
+            readOnly={listening}
             rows={1}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
@@ -240,11 +271,22 @@ function Panel() {
                 submit(text);
               }
             }}
-            placeholder="Peça ou pergunte algo"
+            placeholder={listening ? 'Ouvindo...' : 'Peça ou pergunte algo'}
             aria-label="Mensagem para o J.A.R.V.I.S."
             maxLength={4000}
             className="field-sizing-content max-h-36 min-h-12 flex-1 resize-none bg-transparent py-3 outline-none placeholder:text-dim"
           />
+          {canListen && !busy && (!text.trim() || listening) && (
+            <button
+              type="button"
+              aria-label={listening ? 'Terminar de falar' : 'Falar com o J.A.R.V.I.S.'}
+              aria-pressed={listening}
+              onClick={() => (listening ? stopListening() : listen(submit, (m) => toast(m, 'erro')))}
+              className={`grid size-12 place-items-center rounded-lg ${listening ? 'bg-red text-white' : 'text-blue hover:bg-blue/15'}`}
+            >
+              <Mic size={21} />
+            </button>
+          )}
           {busy ? (
             <button type="button" onClick={stop} aria-label="Interromper" className="grid size-12 place-items-center rounded-lg bg-raised">
               <Square size={18} className="fill-current" />

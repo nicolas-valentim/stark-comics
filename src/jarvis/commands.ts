@@ -37,13 +37,14 @@ import { libraryView } from '../views/library-view';
 export interface Reply {
   text: string;
   actions?: { label: string; command: string }[];
+  links?: { title: string; url: string }[];
 }
 
 const pct = (c: Comic) => `${Math.round(progressOf(c) * 100)}% lida`;
 const at = (c: Comic) => `página ${c.lastPage + 1} de ${c.pageCount}`;
 const openAction = (c: Comic) => ({ label: `Abrir ${c.title}`, command: `abrir ${c.title}` });
 
-function list(items: Comic[], line: (c: Comic) => string, max = 8) {
+export function list(items: Comic[], line: (c: Comic) => string, max = 8) {
   const rows = items.slice(0, max).map((c) => `- **${c.title}**: ${line(c)}`);
   if (items.length > max) rows.push(`- e mais ${items.length - max}`);
   return rows.join('\n');
@@ -80,7 +81,7 @@ function subject(rest: string): Comic | undefined {
 }
 
 const NEW_READER = 'Sua biblioteca ainda está vazia. Importe um CBR, CBZ ou ZIP e eu cuido do resto.';
-const importAction = [{ label: 'Importar quadrinhos', command: 'importar' }];
+export const importAction = [{ label: 'Importar quadrinhos', command: 'importar' }];
 
 function set(patch: Partial<Settings>, text: string): Reply {
   settings.set(patch);
@@ -572,16 +573,16 @@ export function suggestions(aiReady: boolean): string[] {
   if (open)
     return [
       ...(aiReady ? ['Faça um resumo do que aconteceu até aqui'] : []),
-      'Quanto falta para terminar?',
+      'Quanto tempo falta para terminar?',
       settings.get().reading === 'double' ? 'Mude para uma página' : 'Mude para duas páginas',
       currentPage() > 0 ? 'Vá para a página 1' : 'Ajuste à largura',
     ];
   if (!library.get().comics.length) return ['Como importar arquivos?', 'O que você sabe fazer?', 'Como funciona o page flip?'];
   return [
-    'Continue de onde parei',
-    'Quais quadrinhos ainda não terminei?',
-    'Quantas horas li esta semana?',
-    'Organize minha biblioteca',
-    ...(aiReady ? ['Me explique quem são os Illuminati'] : ['O que você sabe fazer?']),
+    'Resumo do dia',
+    'O que eu leio agora?',
+    'Tenho 20 minutos',
+    settings.get().webKnowledge || aiReady ? 'Quem é o Doutor Destino?' : 'Quais quadrinhos ainda não terminei?',
+    'O que você sabe fazer?',
   ];
 }

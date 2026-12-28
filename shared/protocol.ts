@@ -20,6 +20,12 @@ export interface JarvisContext {
   /** Resumo da biblioteca; ausente quando o usuário desativa o compartilhamento. */
   /** Estatísticas de leitura da própria pessoa, já calculadas pelo app. */
   stats?: string;
+  /** O que a pessoa pediu para lembrar, em conversas anteriores. */
+  memory?: string[];
+  /** Data e hora locais. */
+  now?: string;
+  /** O app consegue pesquisar na Wikipédia a pedido da IA. */
+  canSearch?: boolean;
   library?: { title: string; status: string; page: number; totalPages: number; favorite: boolean }[];
 }
 

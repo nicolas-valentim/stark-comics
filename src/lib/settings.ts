@@ -27,6 +27,12 @@ export interface Settings {
   jarvisIntro: boolean;
   jarvisEnabled: boolean;
   accessCode: string;
+  /** Respostas lidas em voz alta. */
+  jarvisVoice: boolean;
+  /** Pode pesquisar na Wikipédia. */
+  webKnowledge: boolean;
+  /** O que a pessoa pediu para ele lembrar. */
+  jarvisMemory: string[];
   shareLibrary: boolean;
   imageConsent: 'never' | 'ask' | 'always';
 }
@@ -54,6 +60,9 @@ export const defaults: Settings = {
   jarvisIntro: true,
   jarvisEnabled: true,
   accessCode: '',
+  jarvisVoice: false,
+  webKnowledge: true,
+  jarvisMemory: [],
   shareLibrary: true,
   imageConsent: 'ask',
 };

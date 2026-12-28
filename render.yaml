@@ -31,10 +31,13 @@ services:
         value: Google Gemini
       - key: AI_MODEL
         value: gemini-3.8-flash
+      # Quando a cota do modelo acima acaba, tenta estes.
+      - key: AI_FALLBACK_MODELS
+        value: gemini-3.5-flash-lite,gemini-3.1-flash-lite
       - key: AI_PRIVACY_NOTE
         value: No plano grátis do Gemini, o Google pode usar o que você envia para melhorar os produtos dele.
       - key: RATE_LIMIT_PER_MINUTE
-        value: "8"
+        value: "15"
       - key: SIGNUP_CODE
         generateValue: true
       - key: JARVIS_ACCESS_CODE

@@ -70,6 +70,7 @@ export interface ChatMessage {
   at: number;
   source?: 'local' | 'ia' | 'erro';
   actions?: { label: string; command: string }[];
+  links?: { title: string; url: string }[];
 }
 
 export interface Conversation {
