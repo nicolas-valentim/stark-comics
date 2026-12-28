@@ -70,7 +70,7 @@ export function recommend(minutes?: number, mood = ''): Reply {
   const [a, ...rest] = scored;
   const t = timeFor(a.c);
   return {
-    text: `Eu iria de **${a.c.title}**${a.why.length ? `: ${a.why.slice(0, 2).join(' e ')}` : ''}.${t ? ` No seu ritmo, ${statusOf(a.c) === 'nova' ? 'leva' : 'faltam'} cerca de ${t}.` : ''}${
+    text: `Eu iria de **${a.c.title}**${a.why.length ? `: ${a.why.slice(0, 2).join(' e ')}` : ''}.${t ? ` No seu ritmo, ${statusOf(a.c) === 'nova' ? 'leva' : 'falta'} cerca de ${t}.` : ''}${
       rest.length ? `\n\nOutras opções:\n${rest.slice(0, 2).map((r) => `- **${r.c.title}**${r.why.length ? `: ${r.why[0]}` : ''}`).join('\n')}` : ''
     }${minutes && !p ? '\n\nAinda não medi seu ritmo de leitura, então não garanto que cabe no tempo.' : ''}`,
     actions: scored.slice(0, 3).map((r) => open(r.c)),
@@ -92,7 +92,7 @@ export async function briefing(): Promise<Reply> {
   const l = lastRead();
   if (l && statusOf(l) !== 'concluida') {
     const t = timeFor(l);
-    lines.push(`- **Leitura**: ${l.title}, página ${l.lastPage + 1} de ${l.pageCount}${t ? `. Faltam uns ${t}` : ''}`);
+    lines.push(`- **Leitura**: ${l.title}, página ${l.lastPage + 1} de ${l.pageCount}${t ? `, falta cerca de ${t}` : ''}`);
     actions.push({ label: 'Continuar', command: 'continuar de onde parei' });
   } else if (l) {
     const n = nextIssue(l);

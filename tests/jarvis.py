@@ -10,7 +10,7 @@ ARTICLES = {
 def wiki(route):
     q = urllib.parse.parse_qs(urllib.parse.urlparse(route.request.url).query)
     name = (q.get("titles") or q.get("gsrsearch"))[0]
-    pages = [{"index": 1, "title": t, "extract": b if "titles" in q else b.split("\n\n\n")[0], "fullurl": f"https://pt.wikipedia.org/wiki/{t}"} for t, b in ARTICLES.items() if t.lower() in name.lower()]
+    pages = [{"index": 1, "title": t, "extract": b if "titles" in q else b.split("\n\n\n")[0], "fullurl": f"https://pt.wikipedia.org/wiki/{t}"} for t, b in ARTICLES.items() if t.lower() in name.lower() and '(' not in name]
     route.fulfill(json={"query": {"pages": pages}}, headers={"access-control-allow-origin": "*"})
 
 class Brain(Fake):

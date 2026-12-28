@@ -89,6 +89,22 @@ export async function lookup(topic: string, signal?: AbortSignal): Promise<Artic
   const key = fold(topic);
   if (cache.has(key)) return cache.get(key)!;
   const want = words(topic);
+  const open = async (lang: 'pt' | 'en', p: { title: string; extract?: string; fullurl?: string }) => {
+    const [full] = await query(lang, { titles: p.title, prop: 'extracts', explaintext: '1', exsectionformat: 'wiki' }, signal);
+    const a: Article = { title: p.title, url: p.fullurl ?? `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(p.title)}`, lang, intro: p.extract!, body: full?.extract ?? p.extract! };
+    cache.set(key, a);
+    return a;
+  };
+  // Primeiro o nome exato. Os redirecionamentos resolvem apelidos: Coringa leva a Joker (DC Comics).
+  const name = topic.charAt(0).toUpperCase() + topic.slice(1);
+  const exact = async (title: string) => {
+    const [p] = await query('pt', { titles: title, prop: 'extracts|info|pageprops', exintro: '1', explaintext: '1', inprop: 'url', ppprop: 'disambiguation' }, signal);
+    return p?.extract && !p.pageprops ? p : undefined;
+  };
+  const isComics = (p?: { title: string; extract?: string }) => !!p && COMICS.test(fold(`${p.title} ${p.extract!.slice(0, 420)}`)) && !SCREEN.test(fold(p.title));
+  const [marvel, dc, plain] = await Promise.all([exact(`${name} (Marvel Comics)`), exact(`${name} (DC Comics)`), exact(name)]);
+  const sure = isComics(plain) ? plain : [marvel, dc].find(isComics);
+  if (sure) return open('pt', sure);
   for (const [lang, extra] of [['pt', ' quadrinhos'], ['pt', ''], ['en', ' comics']] as const) {
     const found = await query(lang, { generator: 'search', gsrnamespace: '0', gsrlimit: '6', gsrsearch: topic + extra, prop: 'extracts|info|pageprops', exintro: '1', explaintext: '1', exlimit: '6', inprop: 'url', ppprop: 'disambiguation' }, signal);
     const best = found
@@ -104,11 +120,11 @@ export async function lookup(topic: string, signal?: AbortSignal): Promise<Artic
       .filter((x) => x.hit >= 0.6 && (x.about || extra === ''))
       .sort((a, b) => b.score - a.score)[0];
     if (!best || (!best.about && lang === 'pt' && extra === '' && want.length < 2)) continue;
-    const [full] = await query(lang, { titles: best.p.title, prop: 'extracts', explaintext: '1', exsectionformat: 'wiki' }, signal);
-    const a: Article = { title: best.p.title, url: best.p.fullurl ?? `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(best.p.title)}`, lang, intro: best.p.extract!, body: full?.extract ?? best.p.extract! };
-    cache.set(key, a);
-    return a;
+    // "Pelé" não é "Jeremias: Pele": o nome exato vale mais que um título parecido.
+    if (plain && words(best.p.title.replace(/\(.*?\)/g, '')).length > want.length) return open('pt', plain);
+    return open(lang, best.p);
   }
+  if (plain) return open('pt', plain);
   cache.set(key, null);
   return null;
 }
@@ -188,12 +204,13 @@ export function wouldSpoil(topic: string) {
   return library.get().comics.find((c) => {
     if (statusOf(c) === 'concluida') return false;
     const s = words(parseSeries(c.title.replace(/^\d+\s+/, '')).series).filter((x) => !/^(v?\d+|hqbr)$/.test(x));
-    return s.length > 0 && w.every((x) => s.includes(x)) && s.length - w.length <= 1;
+    return s.length > 0 && w.every((x) => s.includes(x)) && s.length === w.length;
   });
 }
 
 export async function answerFromWiki(q: { topic: string; facet: Facet }, signal: AbortSignal, brave = false): Promise<Reply | null> {
-  const risky = !brave && wouldSpoil(q.topic);
+  // Autor e primeira aparição não entregam a história.
+  const risky = !brave && (q.facet === 'geral' || q.facet === 'origem') && wouldSpoil(q.topic);
   if (risky)
     return {
       text: `**${risky.title}** está na sua biblioteca e você ainda não terminou. Um resumo dessa história pode entregar o final. Quer mesmo assim?`,
