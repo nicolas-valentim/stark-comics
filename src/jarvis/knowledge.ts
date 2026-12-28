@@ -28,7 +28,7 @@ const LEADS: [RegExp, Facet][] = [
   [new RegExp(`^(?:quais|quem|que) (?:sao |faz(?:em)? parte )?(?:os )?(?:membros|integrantes)? ?${OF} `), 'equipe'],
   [new RegExp(`^(?:quem|qual) (?:e|sao|foi|foram|era|eram) ${ART}`), 'geral'],
   [new RegExp(`^(?:o )?que (?:e|sao|foi|foram|era|significa) ${ART}`), 'geral'],
-  [new RegExp(`^(?:me )?(?:explic\\w+|cont[ea]|fal[ea]|falar|dig[ao]|descrev\\w+)(?: me)?(?: mais| um pouco)*(?: sobre| ${OF}| quem (?:e|sao|foi)| o que (?:e|sao|foi))* ${ART}`), 'geral'],
+  [new RegExp(`^(?:me )?(?:expli(?:c|qu)\\w*|cont[ea]|fal[ea]|falar|dig[ao]|descrev\\w+)(?: me)?(?: mais| um pouco)*(?: sobre| ${OF}| quem (?:e|sao|foi)| o que (?:e|sao|foi))* ${ART}`), 'geral'],
   [/^(?:pesquis\w*|(?:busqu?\w*|procur\w*) (?:na )?(?:web|internet|wikipedia))(?: (?:na )?(?:web|internet|wikipedia))?(?: por| sobre)? /, 'geral'],
 ];
 const FOLLOW: [RegExp, Facet][] = [
@@ -50,7 +50,7 @@ export function parseQuestion(input: string): { topic: string; facet: Facet } | 
     .normalize('NFC')
     .replace(/[?!.]+\s*$/, '')
     .replace(/\s+/g, ' ')
-    .replace(/^(?:voc[eê] )?(?:sabe|pode|poderia|consegue)(?: me)? (?:dizer |contar |falar |explicar )?/i, '')
+    .replace(/^(?:(?:voc[eê]|vc) )?(?:sabe|pode|poderia|consegue)(?: me)? (?:dizer |contar |falar |explicar )?/i, '')
     .trim();
   const t = fold(raw);
   if (last && (/\b(dele|dela|deles|delas|ele|ela|eles|elas)$/.test(t) || (/^e /.test(t) && t.length < 45))) {

@@ -47,6 +47,7 @@ def main():
                 ("me surpreenda", "Escolha feita"), ("em que ordem leio Infinito?", "Na ordem"), ("quanto tempo falta?", "Faltam 5 páginas"),
                 ("lembre que meu personagem favorito é o Thor", "Guardado"), ("o que você sabe sobre mim?", "Thor"), ("esqueça o Thor", "Esquecido"),
                 ("quem é Thanos?", "supervilão"), ("e os poderes dele?", "força sobre-humana"), ("quem criou ele?", "Jim Starlin"), ("quem criou Thanos?", "Jim Starlin"),
+                ("me explique quem é o Thanos", "supervilão"), ("fale sobre o Thanos", "supervilão"), ("me fala do Thanos", "supervilão"), ("me conte sobre Thanos", "supervilão"), ("vc sabe quem é o Thanos?", "supervilão"),
                 ("pesquise na web sobre Thanos", "supervilão"), ("quem é Fulano Inexistente?", "modo limitado"),
                 ("resuma a história de Infinito", "prefiro não inventar"), ("quem é Infinito?", "entregar o final"),
                 ("abrir bibliotca", "Biblioteca aberta"), ("mude para uma página e desative a animação", "desativadas"), ("ative a animação", "ativadas"),

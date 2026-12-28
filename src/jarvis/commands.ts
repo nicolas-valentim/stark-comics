@@ -336,7 +336,7 @@ async function accountCommand(t: string): Promise<Reply | null> {
 
 /** Perguntas sobre histórias e personagens não são comandos, mesmo citando palavras de comando. */
 const KNOWLEDGE =
-  /^(voce )?(sabe |pode |poderia |consegue )?(me )?(explic|quem|por ?que|o que (e|sao|foi|era|aconteceu|houve|esta)\b|cont[ea]|fal[ea]|resum|faca (um |o )?resumo|qual (e|foi|era) (a |o )?(origem|poder|historia))/;
+  /^(voce )?(sabe |pode |poderia |consegue )?(me )?(expli(?:c|qu)\w*|quem|por ?que|o que (e|sao|foi|era|aconteceu|houve|esta)\b|cont[ea]|fal[ea]|resum|faca (um |o )?resumo|qual (e|foi|era) (a |o )?(origem|poder|historia))/;
 
 export async function runCommand(input: string, fromAI = false): Promise<Reply | null> {
   const raw = input.trim().replace(/^(ei|ol[aá]|oi|ok)?[,\s]*j\.?a\.?r\.?v\.?i\.?s\.?[\s,:!.]*/i, '');
@@ -370,7 +370,7 @@ export async function runCommand(input: string, fromAI = false): Promise<Reply |
   }
 
   // Dúvidas sobre o aplicativo.
-  if (/^(voce )?(pode )?(me )?(como|explic|o que e|o que sao|para que serve|qual a diferenca|quais (sao )?os (modos|efeitos|gestos))/.test(t)) {
+  if (/^(voce )?(pode )?(me )?(como|expli(?:c|qu)\w*|o que e|o que sao|para que serve|qual a diferenca|quais (sao )?os (modos|efeitos|gestos))/.test(t)) {
     const about = TOPICS.find(([re]) => re.test(t));
     const appWords = /app|aplicativo|leitor|import|backup|instal|offline|zoom|gesto|flip|slide|animac|modo|configurac|ajuste|spoiler|cbr|cbz|virar|recap|retrospectiva|insight|nuvem|conta\b|\bapi\b/;
     if (about && appWords.test(t)) return about[1]();
