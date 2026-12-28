@@ -5,6 +5,7 @@ import { stat } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { Readable } from 'node:stream';
 import { createApp, openServices } from './app.js';
+import { authenticate } from './auth.js';
 import { createJarvis } from './core.js';
 
 const PORT = Number(process.env.PORT) || 8787;
@@ -68,7 +69,7 @@ const server = createServer(async (req, res) => {
     });
     const out =
       url.pathname === '/api/jarvis'
-        ? await jarvis(request, ip)
+        ? await jarvis(request, ip, async () => (services ? ((await authenticate(services, request))?.user.id ?? null) : null))
         : app
           ? await app(request, ip)
           : Response.json({ accounts: false }, { status: url.pathname === '/api/config' ? 200 : 404 });

@@ -448,7 +448,7 @@ def main():
         for w in ([2, 3], [4, 5]):
             pg.keyboard.press("ArrowRight"); wait_pages(pg, w)
         say(pg, "quem é o vilão clássico?"); a = answer(pg)
-        check("sem código, a IA fica fechada", "código de acesso" in a and not SENT, a[:90])
+        check("sem código, a IA fica fechada", "entre na sua conta" in a.lower() and not SENT, a[:90])
         pg.evaluate("s=>{const k='stark-settings';localStorage.setItem(k,JSON.stringify({...JSON.parse(localStorage.getItem(k)||'{}'),accessCode:s}))}", "abc123")
         pg.reload(); wait_pages(pg, [4, 5]) or wait_pages(pg, [5]); time.sleep(0.5)
         say(pg, "faça um resumo do que aconteceu até aqui")

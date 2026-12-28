@@ -9,7 +9,7 @@ import { settings } from '../lib/settings';
 import { chat, currentConversation, deleteConversation, newConversation, openConversation, send, stop } from './chat';
 import { suggestions } from './commands';
 import { sir } from './manner';
-import { ai, checkAI } from './remote';
+import { acceptAI, ai, checkAI } from './remote';
 import { canListen, canSpeak, cancelListening, hush, listen, stopListening, voice } from './voice';
 import { toast } from '../lib/ui-store';
 
@@ -165,12 +165,24 @@ function Panel() {
           </ul>
         ) : (
           <>
+            {state.needsConsent && (
+              <section aria-label="Ligar a IA" className="mb-6 rounded-xl bg-blue/10 p-4 ring-1 ring-blue/50">
+                <p>Posso conversar sobre qualquer assunto com a ajuda do {state.provider ?? 'provedor de IA'}.</p>
+                <p className="mt-2 text-sm text-dim">
+                  Suas mensagens, os nomes das suas HQs e o seu progresso são enviados a ele. {state.note} O serviço é só para maiores de 18 anos.
+                </p>
+                <button type="button" onClick={acceptAI} className="mt-3 min-h-12 rounded-lg bg-blue px-4 text-bg">
+                  Tenho 18 anos ou mais e aceito
+                </button>
+              </section>
+            )}
             {!conversation && (
               <div>
                 <p className="text-xl">Às suas ordens, {sir()}.</p>
-                {!ready && state.state !== 'verificando' && (
+                {ready && state.note && <p className="mt-3 text-sm text-dim">O que você escreve aqui vai para {state.provider ?? 'o provedor de IA'}. {state.note}</p>}
+                {!ready && !state.needsConsent && state.state !== 'verificando' && (
                   <p className="mt-3 text-[15px] text-dim">
-                    Explico personagens, recomendo leituras e cuido da sua biblioteca. Para conversa livre e resumos das páginas, falta ligar a IA.
+                    Explico personagens, recomendo leituras e cuido da sua biblioteca. Para conversa livre e resumos das páginas, {state.needsCode ? 'entre na sua conta.' : 'falta ligar a IA.'}
                   </p>
                 )}
                 <div className="mt-6 flex flex-col items-start gap-2">

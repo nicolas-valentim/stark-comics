@@ -38,6 +38,9 @@ services:
         value: No plano grátis do Gemini, o Google pode usar o que você envia para melhorar os produtos dele.
       - key: RATE_LIMIT_PER_MINUTE
         value: "15"
+      # Pedidos de IA por conta, por dia.
+      - key: AI_DAILY_PER_ACCOUNT
+        value: "60"
       - key: SIGNUP_CODE
         generateValue: true
       - key: JARVIS_ACCESS_CODE

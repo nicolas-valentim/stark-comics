@@ -78,7 +78,7 @@ def badge(pg, title):
 
 def main():
     import atexit
-    srv = server(8830, PUBLIC_URL="http://localhost:8830", AI_API_KEY="k", AI_BASE_URL="http://127.0.0.1:9922")
+    srv = server(8830, PUBLIC_URL="http://localhost:8830", AI_API_KEY="k", AI_BASE_URL="http://127.0.0.1:9922", JARVIS_ACCESS_CODE="so-do-dono", AI_DAILY_PER_ACCOUNT="45", AI_ADULTS_ONLY="1")
     atexit.register(srv.kill)
     with sync_playwright() as pw:
         ca, a1 = launch(pw, "ana1")
@@ -249,11 +249,21 @@ def main():
         b.screenshot(path=OUT / "perfil-amiga.png")
         a1.screenshot(path=OUT / "ajustes-conta.png")
 
+        print("IA para contas")
+        ask = """async()=>{const g=await(await fetch('/api/jarvis')).json();const p=async()=>(await fetch('/api/jarvis',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({kind:'chat',turns:[{role:'user',text:'oi'}],context:{}})})).status;return [g.codeOk,await p()]}"""
+        check("conta usa a IA sem código", a1.evaluate(ask) == [True, 200], a1.evaluate(ask))
+        import urllib.request
+        check("visitante sem conta não usa", json.load(urllib.request.urlopen(U + "api/jarvis"))["codeOk"] is False)
         print("J.A.R.V.I.S. social")
         a1.evaluate("location.hash='perfil'"); time.sleep(0.6); a1.screenshot(path=OUT / "perfil.png")
         a1.get_by_role("button", name="J.A.R.V.I.S.", exact=True).click()
         for q, w in (("Quantas horas li semana passada?", "3 h 45 min"), ("Qual foi meu quadrinho mais lido na semana passada?", name), ("Como está minha evolução em comparação à semana passada?", "177 para"), ("Quais conquistas desbloqueei?", "Origem Secreta"), ("Quantos amigos tenho?", "Bia Souza"), ("Quem dos meus amigos compartilhou uma retrospectiva?", "Nenhum amigo"), ("sincronize", "Todos os arquivos")):
             say(a1, q); r = answer(a1); check(q, w in r, r.replace("\n", " ")[:120])
+        a1.get_by_role("button", name="Nova conversa").click(); time.sleep(0.4); a1.screenshot(path=OUT / "ia-confirmar.png")
+        before = len(e2e.SENT); say(a1, "qual o sentido da vida?"); r = answer(a1)
+        check("sem confirmar a idade, nada vai para a IA", len(e2e.SENT) == before, r[:90])
+        a1.get_by_role("button", name="Tenho 18 anos ou mais e aceito").click(); time.sleep(1)
+        say(a1, "qual o sentido da vida?"); r = answer(a1); check("depois de confirmar, a IA responde", "Resposta." in r, r[:90])
         close_jarvis(a1)
 
         print("Stark Insights")

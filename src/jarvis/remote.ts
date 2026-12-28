@@ -1,5 +1,6 @@
 import type { InsightRequest, WebSource, JarvisContext, JarvisErrorCode, JarvisResponse, JarvisStatus, PageImage, Turn } from '../../shared/protocol.js';
 import { analyzeSystemPrompt, analyzeUserPrompt, chatSystemPrompt, insightsSystemPrompt, insightsUserPrompt, parseInsights, parseNotes } from '../../shared/prompt.js';
+import { account } from '../cloud/account';
 import { platform } from '../lib/platform';
 import { settings } from '../lib/settings';
 import { createStore } from '../lib/store';
@@ -34,6 +35,8 @@ export const ai = createStore<{
   /** Por que está limitada, em uma frase para o usuário. */
   reason?: string;
   needsCode: boolean;
+  /** Falta a confirmação de idade e privacidade. */
+  needsConsent?: boolean;
 }>({ state: 'verificando', needsCode: false });
 
 /* ---------- Backend próprio ---------- */
@@ -123,7 +126,7 @@ function hosted(sample: Sample): Transport {
 let transport: Transport = http;
 
 export async function checkAI() {
-  ai.set({ state: 'verificando', reason: undefined });
+  ai.set({ state: 'verificando', reason: undefined, needsConsent: false });
   if (platform.artifact) {
     const sample = await platform.capability<Sample>('sample');
     if (!sample) return ai.set({ state: 'limitada', reason: 'A IA não está disponível nesta página.' });
@@ -135,7 +138,9 @@ export async function checkAI() {
     const s = (await res.json()) as JarvisStatus;
     if (typeof s.configured !== 'boolean') throw new Error();
     if (!s.configured) ai.set({ state: 'limitada', needsCode: false, reason: 'Nenhuma IA foi configurada no servidor.' });
-    else if (!s.codeOk) ai.set({ state: 'limitada', needsCode: true, reason: 'Informe o código de acesso em Ajustes > J.A.R.V.I.S.' });
+    else if (!s.codeOk) ai.set({ state: 'limitada', needsCode: true, reason: account.get().config ? 'Entre na sua conta para usar a IA.' : 'Informe o código de acesso em Ajustes > J.A.R.V.I.S.' });
+    else if (s.adultsOnly && !settings.get().aiConsent)
+      ai.set({ state: 'limitada', needsConsent: true, needsCode: false, provider: s.provider, note: s.note, reason: 'Falta a sua confirmação para usar a IA.' });
     else ai.set({ state: 'pronta', provider: s.provider, model: s.model, note: s.note, needsCode: s.needsCode });
   } catch {
     ai.set({
@@ -145,7 +150,19 @@ export async function checkAI() {
     });
   }
 }
+export function acceptAI() {
+  settings.set({ aiConsent: true });
+  void checkAI();
+}
 addEventListener('online', () => void checkAI());
+// Entrar ou sair da conta muda o acesso à IA.
+let who = account.get().me?.id;
+account.subscribe(() => {
+  const id = account.get().me?.id;
+  if (id === who) return;
+  who = id;
+  void checkAI();
+});
 
 export const askAI = (turns: Turn[], ctx: JarvisContext, images: ShippedImage[], signal: AbortSignal) =>
   transport.chat(turns, ctx, images, signal);

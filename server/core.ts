@@ -163,17 +163,21 @@ export function createJarvis(env: Env) {
   const provider = createProvider(env);
   const code = env.JARVIS_ACCESS_CODE || '';
   const limit = limiter(Number(env.RATE_LIMIT_PER_MINUTE) || 20, Number(env.RATE_LIMIT_PER_DAY) || 500);
+  const adultsOnly = env.AI_ADULTS_ONLY === '1' || /googleapis\.com/.test(env.AI_BASE_URL ?? '');
   const guess = limiter(10, 100);
+  // Quem entrou em uma conta usa a IA sem código, com cota própria para não gastar a de todos.
+  const members = env.AI_FOR_ACCOUNTS !== '0';
+  const share = limiter(Number(env.RATE_LIMIT_PER_MINUTE) || 20, Number(env.AI_DAILY_PER_ACCOUNT) || 60);
   const timeout = Number(env.AI_TIMEOUT_MS) || 60_000;
 
   const allowed = (req: Request) => !code || sameSecret(req.headers.get('x-jarvis-code') ?? '', code);
 
-  return async function handle(req: Request, ip: string): Promise<Response> {
+  return async function handle(req: Request, ip: string, whoami?: () => Promise<string | null>): Promise<Response> {
     try {
       if (req.method === 'GET') {
         const sent = req.headers.get('x-jarvis-code');
         if (code && sent) guess(ip);
-        const ok = allowed(req);
+        const ok = allowed(req) || (members && !!(await whoami?.()));
         const status: JarvisStatus = {
           configured: !!provider,
           provider: ok ? provider?.name : undefined,
@@ -181,6 +185,7 @@ export function createJarvis(env: Env) {
           note: ok && provider ? env.AI_PRIVACY_NOTE?.slice(0, 300) : undefined,
           needsCode: !!code,
           codeOk: ok,
+          adultsOnly,
         };
         return json(status);
       }
@@ -192,13 +197,16 @@ export function createJarvis(env: Env) {
       if (origin && new URL(origin).host !== host && origin !== env.ALLOWED_ORIGIN)
         throw new HttpError(403, 'invalido', 'Origem não autorizada.');
       if (!provider) throw new HttpError(503, 'nao-configurado', 'Nenhuma IA configurada no servidor.');
-      if (!allowed(req)) {
+      const owner = allowed(req);
+      const member = owner || !members ? null : await whoami?.();
+      if (!owner && !member) {
         guess(ip);
-        throw new HttpError(401, 'codigo', 'Código de acesso incorreto ou ausente.');
+        throw new HttpError(401, 'codigo', 'Entre na sua conta para usar a IA.');
       }
       if (Number(req.headers.get('content-length')) > MAX_BODY)
         throw new HttpError(413, 'grande', 'O pedido é grande demais.');
-      limit(ip);
+      if (member) share(member);
+      else limit(ip);
 
       const text = await req.text();
       if (text.length > MAX_BODY) throw new HttpError(413, 'grande', 'O pedido é grande demais.');

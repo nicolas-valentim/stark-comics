@@ -73,6 +73,8 @@ export interface JarvisStatus {
   note?: string;
   needsCode: boolean;
   codeOk: boolean;
+  /** O provedor só permite maiores de 18: o app pede a confirmação antes do primeiro uso. */
+  adultsOnly?: boolean;
 }
 
 export type JarvisErrorCode =

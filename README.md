@@ -31,7 +31,7 @@ No repositório, abra *Settings > Pages* e escolha *GitHub Actions* em *Source*.
 1. **Neon** (banco e arquivos): crie um projeto na região *AWS US East 2 (Ohio)* e um bucket privado chamado `quadrinhos`. Copie a *connection string*, o endereço S3 e o par de chaves de armazenamento.
 2. **Google AI Studio** (IA): crie uma chave de API.
 3. **Render** (servidor): *New > Blueprint*, escolha este repositório e preencha `DATABASE_URL`, `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` e `AI_API_KEY`.
-4. Em *Environment*, copie `SIGNUP_CODE` (convite para criar conta) e `JARVIS_ACCESS_CODE` (código da IA, em Ajustes).
+4. Em *Environment*, copie `SIGNUP_CODE` (convite para criar conta) e `JARVIS_ACCESS_CODE` (código da IA, só para quem usa sem conta; quem entra na conta já tem acesso).
 5. Opcional: crie na raiz o arquivo `.env.production` com `VITE_FULL_URL=https://seu-app.onrender.com/`. O site do GitHub Pages passa a mostrar um botão para a versão completa.
 
 Limites: o servidor dorme após 15 minutos parado e leva cerca de um minuto para acordar; cabem 5 GB de quadrinhos, somando todas as contas, com 5 GB de download por mês. Os arquivos vão do navegador direto para o Neon, sem gastar o tráfego do Render. O Render grátis bloqueia SMTP: para recuperar senhas por e-mail, use `BREVO_API_KEY` e `MAIL_FROM`.

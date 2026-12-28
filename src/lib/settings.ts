@@ -29,6 +29,8 @@ export interface Settings {
   accessCode: string;
   /** Respostas lidas em voz alta. */
   jarvisVoice: boolean;
+  /** Confirmou ter 18 anos ou mais e aceitou enviar as mensagens ao provedor de IA. */
+  aiConsent: boolean;
   /** Pode pesquisar na Wikipédia. */
   webKnowledge: boolean;
   /** O que a pessoa pediu para ele lembrar. */
@@ -63,6 +65,7 @@ export const defaults: Settings = {
   jarvisEnabled: true,
   accessCode: '',
   jarvisVoice: false,
+  aiConsent: false,
   webKnowledge: true,
   jarvisMemory: [],
   jarvisAddress: 'senhor',

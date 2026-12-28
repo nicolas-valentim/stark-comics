@@ -201,7 +201,7 @@ function JarvisSettings({ s }: { s: S }) {
           <RefreshCw size={18} /> Testar
         </Button>
       </div>
-      {!platform.artifact && (
+      {!platform.artifact && (state.needsCode && (state.state !== 'pronta' || !!s.accessCode)) && (
         <form
           className="flex flex-wrap items-end gap-3"
           onSubmit={(e) => {
@@ -214,7 +214,7 @@ function JarvisSettings({ s }: { s: S }) {
           }}
         >
           <label className="min-w-52 flex-1">
-            Código de acesso
+            Código de acesso (só para quem não tem conta)
             <input
               type="password"
               autoComplete="off"
@@ -226,6 +226,17 @@ function JarvisSettings({ s }: { s: S }) {
           </label>
           <Button type="submit">Salvar código</Button>
         </form>
+      )}
+      {(state.needsConsent || s.aiConsent) && (
+        <Toggle
+          label="Usar a IA"
+          hint={`Só para maiores de 18 anos. Suas mensagens e a lista da sua biblioteca vão para ${state.provider ?? 'o provedor de IA'}.`}
+          value={s.aiConsent}
+          onChange={(aiConsent) => {
+            settings.set({ aiConsent });
+            void checkAI();
+          }}
+        />
       )}
       <Toggle label="Assistente ativado" value={s.jarvisEnabled} onChange={(jarvisEnabled) => settings.set({ jarvisEnabled })} />
       <Choice label="Como ele chama você">

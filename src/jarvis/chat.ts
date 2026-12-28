@@ -208,7 +208,7 @@ function limited(story: boolean): string {
 
 const ERRORS: Partial<Record<AIError['code'], string>> = {
   offline: 'Receio ter perdido a conexão com o servidor. Os comandos locais continuam funcionando.',
-  codigo: 'O acesso à IA foi recusado. Confira o código em Ajustes > J.A.R.V.I.S.',
+  codigo: 'O acesso à IA foi recusado. Entre na sua conta e tente de novo.',
   credencial: 'O provedor recusou a chave de API do servidor. Confira AI_API_KEY no arquivo .env.',
   tempo: 'A IA demorou demais para responder. Tente de novo em instantes.',
   grande: 'O conteúdo enviado é grande demais. Tente sem anexar a página.',
