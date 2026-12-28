@@ -91,8 +91,9 @@ export function speak(text: string) {
     const u = new SpeechSynthesisUtterance(p);
     u.lang = v?.lang ?? 'pt-BR';
     if (v) u.voice = v;
-    u.rate = 1.04;
-    u.pitch = 0.9;
+    // Calma e um pouco grave, como convém a um mordomo.
+    u.rate = 0.98;
+    u.pitch = 0.8;
     if (!i) u.onstart = () => voice.set({ speaking: true });
     if (i === parts.length - 1) u.onend = u.onerror = () => voice.set({ speaking: false });
     speechSynthesis.speak(u);

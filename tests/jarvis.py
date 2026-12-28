@@ -43,7 +43,7 @@ def main():
                 if pg.get_by_role("button", name=x).count(): pg.get_by_role("button", name=x).first.click(); time.sleep(.3)
             add(pg, 4); pg.reload(); time.sleep(1.5); pg.evaluate("location.hash='biblioteca'"); time.sleep(1)
             for q, want in (
-                ("oi jarvis", "Infinito 01"), ("o que eu leio agora?", "Eu iria de"), ("tenho 20 minutos", "Eu iria de"),
+                ("oi jarvis", "Infinito 01"), ("o que eu leio agora?", "Se me permite"), ("tenho 20 minutos", "Se me permite"),
                 ("me surpreenda", "Escolha feita"), ("em que ordem leio Infinito?", "Na ordem"), ("quanto tempo falta?", "Faltam 5 páginas"),
                 ("lembre que meu personagem favorito é o Thor", "Guardado"), ("o que você sabe sobre mim?", "Thor"), ("esqueça o Thor", "Esquecido"),
                 ("quem é Thanos?", "supervilão"), ("e os poderes dele?", "força sobre-humana"), ("quem criou ele?", "Jim Starlin"), ("quem criou Thanos?", "Jim Starlin"),
@@ -51,7 +51,7 @@ def main():
                 ("pesquise na web sobre Thanos", "supervilão"), ("quem é Fulano Inexistente?", "modo limitado"),
                 ("resuma a história de Infinito", "prefiro não inventar"), ("quem é Infinito?", "entregar o final"),
                 ("abrir bibliotca", "Biblioteca aberta"), ("mude para uma página e desative a animação", "desativadas"), ("ative a animação", "ativadas"),
-                ("valeu", ""), ("conte uma piada", ""), ("procure Infinito 2", "Infinito 02"), ("qual a diferença entre slide e page flip?", "três efeitos"),
+                ("valeu", "senhor"), ("conte uma piada", ""), ("procure Infinito 2", "Infinito 02"), ("qual a diferença entre slide e page flip?", "três efeitos"),
                 ("quais hqs eu ainda não terminei?", "Infinito 01"), ("qual o sentido da vida?", "modo limitado"),
             ):
                 say(pg, q); r = answer(pg); check(q, want in r and r != q, r.replace("\n", " ")[:170])

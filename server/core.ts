@@ -112,6 +112,7 @@ function parse(raw: unknown): JarvisRequest {
   if (c.stats) context.stats = str(c.stats, 2000);
   if (c.now) context.now = str(c.now, 80);
   if (Array.isArray(c.memory)) context.memory = c.memory.filter((x): x is string => typeof x === 'string').slice(0, 40).map((x) => x.slice(0, 160));
+  if (c.address) context.address = str(c.address, 40).replace(/[^\p{L}\p{N} .'-]/gu, '');
   context.canSearch = c.canSearch === true;
   if (c.library)
     context.library = arr(c.library, LIMITS.library).map((x) => ({

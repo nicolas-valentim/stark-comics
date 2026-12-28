@@ -14,6 +14,7 @@ import { runCommand, type Reply } from './commands';
 import { answerFromWiki, canSearch, parseQuestion, researchFor, wouldSpoil } from './knowledge';
 import { fixTypos, remember, runSkill } from './skills';
 import { speak } from './voice';
+import { polish, sir } from './manner';
 
 interface Chat {
   open: boolean;
@@ -71,6 +72,7 @@ function push(m: Omit<ChatMessage, 'id' | 'at'>) {
 
 /** Resposta final: guarda na conversa e, se a voz estiver ligada, fala. */
 function reply(m: Omit<ChatMessage, 'id' | 'at' | 'role'>) {
+  if (m.source === 'local' && !m.links?.length) m = { ...m, text: polish(m.text) };
   push({ role: 'assistant', ...m });
   speak(m.text);
 }
@@ -175,6 +177,7 @@ function context(comic: Comic | undefined, limit: number, notes: PageNote[]): Ja
     memory: s.jarvisMemory.length ? s.jarvisMemory : undefined,
     now: new Date().toLocaleString('pt-BR', { dateStyle: 'full', timeStyle: 'short' }),
     canSearch: canSearch(),
+    address: sir(),
     library: s.shareLibrary
       ? library.get().comics.slice(0, 400).map((c) => ({
           title: c.title,
@@ -198,13 +201,13 @@ function statsLine() {
 
 function limited(story: boolean): string {
   const why = ai.get().reason ?? 'A IA não está disponível.';
-  return `Estou em modo limitado: ${why.charAt(0).toLowerCase()}${why.slice(1).replace(/\.$/, '')}. ${
+  return `Receio estar em modo limitado, ${sir()}: ${why.charAt(0).toLowerCase()}${why.slice(1).replace(/\.$/, '')}. ${
     story ? 'Sem ela não consigo ver nem resumir as páginas, e prefiro não inventar.' : 'Essa pergunta precisa dela, e prefiro não inventar uma resposta.'
   }\n\nSem ela eu ainda explico personagens, autores e equipes, recomendo o que ler e controlo o leitor.`;
 }
 
 const ERRORS: Partial<Record<AIError['code'], string>> = {
-  offline: 'Perdi a conexão com o servidor. Os comandos locais continuam funcionando.',
+  offline: 'Receio ter perdido a conexão com o servidor. Os comandos locais continuam funcionando.',
   codigo: 'O acesso à IA foi recusado. Confira o código em Ajustes > J.A.R.V.I.S.',
   credencial: 'O provedor recusou a chave de API do servidor. Confira AI_API_KEY no arquivo .env.',
   tempo: 'A IA demorou demais para responder. Tente de novo em instantes.',

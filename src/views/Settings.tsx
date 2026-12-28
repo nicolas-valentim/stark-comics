@@ -228,6 +228,18 @@ function JarvisSettings({ s }: { s: S }) {
         </form>
       )}
       <Toggle label="Assistente ativado" value={s.jarvisEnabled} onChange={(jarvisEnabled) => settings.set({ jarvisEnabled })} />
+      <Choice label="Como ele chama você">
+        <Segmented
+          label="Como ele chama você"
+          value={s.jarvisAddress}
+          onChange={(jarvisAddress) => settings.set({ jarvisAddress })}
+          options={[
+            { value: 'senhor', label: 'Senhor' },
+            { value: 'senhora', label: 'Senhora' },
+            { value: 'nome', label: 'Pelo nome' },
+          ]}
+        />
+      </Choice>
       <Toggle label="Falar as respostas" hint="Usa a voz do próprio aparelho." value={s.jarvisVoice} onChange={(jarvisVoice) => settings.set({ jarvisVoice })} />
       <Toggle
         label="Pesquisar na Wikipédia"

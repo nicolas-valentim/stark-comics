@@ -26,6 +26,8 @@ export interface JarvisContext {
   now?: string;
   /** O app consegue pesquisar na Wikipédia a pedido da IA. */
   canSearch?: boolean;
+  /** Tratamento preferido: senhor, senhora ou o nome. */
+  address?: string;
   library?: { title: string; status: string; page: number; totalPages: number; favorite: boolean }[];
 }
 

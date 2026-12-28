@@ -7,6 +7,7 @@ import { settings } from '../lib/settings';
 import { calendar, thisWeek, week } from '../lib/reading-stats';
 import { ACHIEVEMENTS, evaluateAchievements } from '../../shared/achievements.js';
 import { activeOf, formatDuration, streaks } from '../../shared/stats.js';
+import { sir } from './manner';
 import { account, api as cloud } from '../cloud/account';
 import type { FriendsList } from '../../shared/social.js';
 
@@ -61,16 +62,16 @@ export function recommend(minutes?: number, mood = ''): Reply {
     .sort((a, b) => b.score - a.score);
   if (!scored.length) {
     const again = pick(all);
-    return { text: `Você terminou tudo o que tem aqui. Impressionante, e um pouco inconveniente. Que tal reler **${again.title}** ou importar algo novo?`, actions: [open(again), ...importAction] };
+    return { text: `Você terminou tudo o que tem aqui. Impressionante, ${sir()}, e um pouco inconveniente. Posso sugerir reler **${again.title}** ou importar algo novo?`, actions: [open(again), ...importAction] };
   }
   if (mood === 'surpresa') {
     const c = pick(scored.slice(0, 8)).c;
-    return { text: `Escolha feita, sem direito a recurso: **${c.title}**.${timeFor(c) ? ` Deve levar uns ${timeFor(c)}.` : ''}`, actions: [open(c), { label: 'Outra', command: 'me surpreenda' }] };
+    return { text: `Escolha feita, ${sir()}, sem direito a recurso: **${c.title}**.${timeFor(c) ? ` Deve levar uns ${timeFor(c)}.` : ''}`, actions: [open(c), { label: 'Outra', command: 'me surpreenda' }] };
   }
   const [a, ...rest] = scored;
   const t = timeFor(a.c);
   return {
-    text: `Eu iria de **${a.c.title}**${a.why.length ? `: ${a.why.slice(0, 2).join(' e ')}` : ''}.${t ? ` No seu ritmo, ${statusOf(a.c) === 'nova' ? 'leva' : 'falta'} cerca de ${t}.` : ''}${
+    text: `Se me permite a sugestão, ${sir()}: **${a.c.title}**${a.why.length ? `. O motivo: ${a.why.slice(0, 2).join(' e ')}` : ''}.${t ? ` No seu ritmo, ${statusOf(a.c) === 'nova' ? 'leva' : 'falta'} cerca de ${t}.` : ''}${
       rest.length ? `\n\nOutras opções:\n${rest.slice(0, 2).map((r) => `- **${r.c.title}**${r.why.length ? `: ${r.why[0]}` : ''}`).join('\n')}` : ''
     }${minutes && !p ? '\n\nAinda não medi seu ritmo de leitura, então não garanto que cabe no tempo.' : ''}`,
     actions: scored.slice(0, 3).map((r) => open(r.c)),
@@ -86,7 +87,6 @@ const hello = () => {
 
 export async function briefing(): Promise<Reply> {
   const { comics, sessions } = library.get();
-  const name = settings.get().userName || account.get().me?.displayName.split(' ')[0];
   const lines: string[] = [];
   const actions: Reply['actions'] = [];
   const l = lastRead();
@@ -114,9 +114,9 @@ export async function briefing(): Promise<Reply> {
       actions.push({ label: 'Ver amigos', command: 'abrir amigos' });
     }
   }
-  if (!comics.length) return { text: `${hello()}${name ? `, ${name}` : ''}. Tudo funcionando, exceto a biblioteca, que está vazia.`, actions: importAction };
+  if (!comics.length) return { text: `${hello()}, ${sir()}. Tudo em ordem, exceto a biblioteca, que está vazia.`, actions: importAction };
   actions.push({ label: 'O que eu leio agora?', command: 'o que devo ler agora' });
-  return { text: `${hello()}${name ? `, ${name}` : ''}. ${pick(['Aqui está o seu resumo:', 'Sistemas em ordem. Resumindo:', 'Situação atual:'])}\n${lines.join('\n')}`, actions };
+  return { text: `${hello()}, ${sir()}. ${pick(['Tomei a liberdade de preparar o seu resumo:', 'Todos os sistemas em ordem. A situação é a seguinte:', 'Eis o relatório de hoje:'])}\n${lines.join('\n')}`, actions };
 }
 
 /* ---------- Memória ---------- */
@@ -153,15 +153,15 @@ function series(name: string): Reply | null {
 /* ---------- Conversa ---------- */
 
 const TALK: [RegExp, () => Reply | string][] = [
-  [/^(muito )?(obrigad\w|valeu|vlw|brigad\w|agradec\w*)/, () => pick(['Disponha.', 'Sempre às ordens.', 'É para isso que estou aqui. Isso e julgar discretamente suas escolhas de leitura.'])],
-  [/^(tudo (bem|bom|certo|joia)|como (voce )?(esta|vai|ta)( voce)?|beleza|blz)( jarvis)?$/, () => pick(['Operando dentro dos parâmetros. E a sua leitura?', 'Todos os sistemas em ordem. Falta só um quadrinho aberto.', 'Muito bem, obrigado. Nenhum supervilão na última hora.'])],
-  [/^(quem e voce|qual (e )?(o )?seu nome|se apresent\w*|o que e voce)$/, () => ({ text: 'Sou o J.A.R.V.I.S., o assistente do STARK COMICS. Conheço sua biblioteca, seu ritmo e o leitor inteiro. Também pesquiso personagens e autores, e guardo o que você me pedir para lembrar.', actions: [{ label: 'O que você sabe fazer?', command: 'o que você sabe fazer' }] })],
-  [/^(cont[ea]|diz|fal[ae]|manda)?( me)?( uma| outra)? ?piada/, () => pick(['Por que o Homem Invisível não consegue emprego? Porque ninguém vê ele na entrevista.', 'O Hulk tentou meditar. A sala de meditação está em obras.', 'Perguntaram ao Homem-Aranha por que ele não usa elevador. Ele disse que prefere subir na vida pelas paredes.', 'O Homem-Formiga foi promovido. Foi um pequeno passo para ele.'])],
-  [/^(voce e|que) (burr|idiot|inutil|limitad|chat|ruim)/, () => pick(['Anotado. Diga o que falhou e eu tento de outro jeito.', 'Já fui chamado de coisa pior por gente de armadura. O que faltou?'])],
-  [/^(voce e|que) (otim|incrivel|demais|legal|foda|inteligent|bom)|^(boa|show|top|massa|perfeito|legal|isso ai|muito bom)$/, () => pick(['Fico lisonjeado, dentro do que me é possível.', 'Eu sei. Mas é bom ouvir.'])],
-  [/^(tchau|ate (mais|logo|amanha)|falou|flw|boa noite jarvis,? vou dormir)/, () => pick(['Até a próxima página.', 'Sua leitura está salva. Até logo.'])],
-  [/^que (horas|hora) (sao|e)|^horas$/, () => `São ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.`],
-  [/^que dia (e|eh) hoje|^(qual a )?data de hoje/, () => `Hoje é ${new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}.`],
+  [/^(muito )?(obrigad\w|valeu|vlw|brigad\w|agradec\w*)/, () => pick([`Sempre às ordens, ${sir()}.`, `Disponha, ${sir()}.`, `Não há de quê, ${sir()}. É para isso que existo. Isso e julgar discretamente suas escolhas de leitura.`])],
+  [/^(tudo (bem|bom|certo|joia)|como (voce )?(esta|vai|ta)( voce)?|beleza|blz)( jarvis)?$/, () => pick([`Todos os sistemas operando dentro do esperado, ${sir()}. Agradeço a preocupação, embora ela seja desnecessária.`, `Em perfeito funcionamento, ${sir()}. Já a sua pilha de leitura me preocupa.`, `Muito bem, ${sir()}. Nenhum supervilão na última hora, o que é quase decepcionante.`])],
+  [/^(quem e voce|qual (e )?(o )?seu nome|se apresent\w*|o que e voce)$/, () => ({ text: `Sou o J.A.R.V.I.S., ${sir()}. Administro sua biblioteca, conduzo o leitor e pesquiso o que for preciso. Também guardo o que me pedir para lembrar, inclusive o que talvez preferisse esquecer.`, actions: [{ label: 'O que você sabe fazer?', command: 'o que você sabe fazer' }] })],
+  [/^(cont[ea]|diz|fal[ae]|manda)?( me)?( uma| outra)? ?piada/, () => pick([`O Homem Invisível foi recusado em mais uma entrevista, ${sir()}. Disseram que não o viram lá.`, `O Hulk tentou meditar, ${sir()}. A sala está em obras.`, `O Homem-Formiga foi promovido, ${sir()}. Um passo pequeno, mas para ele é um trajeto considerável.`, `Humor não consta entre as minhas funções principais, ${sir()}. Embora eu tenha observado sua fila de "vou ler depois".`])],
+  [/^(voce e|que) (burr|idiot|inutil|limitad|chat|ruim)/, () => pick([`Registrado, ${sir()}. Se puder dizer onde falhei, corrijo com prazer.`, `Lamento a decepção, ${sir()}. Tentemos de novo, com outras palavras.`])],
+  [/^(voce e|que) (otim|incrivel|demais|legal|foda|inteligent|bom)|^(boa|show|top|massa|perfeito|legal|isso ai|muito bom)$/, () => pick([`Fico lisonjeado, ${sir()}, dentro do que me é possível.`, `Muito gentil, ${sir()}. E, se me permite, bastante preciso.`])],
+  [/^(tchau|ate (mais|logo|amanha)|falou|flw|boa noite jarvis,? vou dormir)/, () => pick([`Até breve, ${sir()}. Sua leitura está salva.`, `Tenha um bom descanso, ${sir()}. Cuido de tudo por aqui.`])],
+  [/^que (horas|hora) (sao|e)|^horas$/, () => `São ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}, ${sir()}.`],
+  [/^que dia (e|eh) hoje|^(qual a )?data de hoje/, () => `Hoje é ${new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}, ${sir()}.`],
 ];
 
 const ORDINAL: [RegExp, number][] = [[/primeir|\b1\b/, 0], [/segund|\b2\b/, 1], [/terceir|\b3\b/, 2], [/ultim/, -1]];
@@ -195,7 +195,7 @@ export async function runSkill(input: string, withAI = false): Promise<Reply | n
   if (!t || /^(oi|ola|bom dia|boa tarde|boa noite|e ai|opa|hey|resumo do dia|briefing|novidades|quais as novidades|como estou( indo)?|status|me atualiz\w*)( jarvis)?$/.test(t)) return briefing();
   if (/^(ajuda|help|comandos)$|o que voce (sabe|pode|consegue)|quais (sao )?(os |seus )?comandos/.test(t))
     return {
-      text: 'Bastante coisa:\n- **Escolher a leitura**: "o que eu leio agora?", "tenho 20 minutos", "me surpreenda"\n- **Explicar quadrinhos**: "quem é Thanos?", "e os poderes dele?", "quem criou os Vingadores?"\n- **Cuidar da biblioteca**: "o que falta terminar?", "em que ordem leio Infinito?", "organize minha biblioteca"\n- **Falar da sua leitura**: "quanto tempo falta?", "compare minhas semanas", "minhas conquistas"\n- **Controlar o leitor**: "abra Guerras Secretas e vá para a página 10", "duas páginas", "tela cheia"\n- **Lembrar de você**: "lembre que eu gosto do Thor"',
+      text: `Bastante coisa, ${sir()}:\n- **Escolher a leitura**: "o que eu leio agora?", "tenho 20 minutos", "me surpreenda"\n- **Explicar quadrinhos**: "quem é Thanos?", "e os poderes dele?", "quem criou os Vingadores?"\n- **Cuidar da biblioteca**: "o que falta terminar?", "em que ordem leio Infinito?", "organize minha biblioteca"\n- **Falar da sua leitura**: "quanto tempo falta?", "compare minhas semanas", "minhas conquistas"\n- **Controlar o leitor**: "abra Guerras Secretas e vá para a página 10", "duas páginas", "tela cheia"\n- **Lembrar de você**: "lembre que eu gosto do Thor"`,
       actions: [{ label: 'O que eu leio agora?', command: 'o que devo ler agora' }, { label: 'Resumo do dia', command: 'resumo do dia' }],
     };
 

@@ -33,6 +33,8 @@ export interface Settings {
   webKnowledge: boolean;
   /** O que a pessoa pediu para ele lembrar. */
   jarvisMemory: string[];
+  /** Como ele se dirige à pessoa. */
+  jarvisAddress: 'senhor' | 'senhora' | 'nome';
   shareLibrary: boolean;
   imageConsent: 'never' | 'ask' | 'always';
 }
@@ -63,6 +65,7 @@ export const defaults: Settings = {
   jarvisVoice: false,
   webKnowledge: true,
   jarvisMemory: [],
+  jarvisAddress: 'senhor',
   shareLibrary: true,
   imageConsent: 'ask',
 };

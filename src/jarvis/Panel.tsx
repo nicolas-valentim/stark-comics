@@ -8,6 +8,7 @@ import { router } from '../lib/router';
 import { settings } from '../lib/settings';
 import { chat, currentConversation, deleteConversation, newConversation, openConversation, send, stop } from './chat';
 import { suggestions } from './commands';
+import { sir } from './manner';
 import { ai, checkAI } from './remote';
 import { canListen, canSpeak, cancelListening, hush, listen, stopListening, voice } from './voice';
 import { toast } from '../lib/ui-store';
@@ -166,7 +167,7 @@ function Panel() {
           <>
             {!conversation && (
               <div>
-                <p className="text-xl">Às ordens. Em que posso ajudar?</p>
+                <p className="text-xl">Às suas ordens, {sir()}.</p>
                 {!ready && state.state !== 'verificando' && (
                   <p className="mt-3 text-[15px] text-dim">
                     Explico personagens, recomendo leituras e cuido da sua biblioteca. Para conversa livre e resumos das páginas, falta ligar a IA.

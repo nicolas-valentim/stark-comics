@@ -22,6 +22,7 @@ import { go } from '../lib/router';
 import { settings } from '../lib/settings';
 import { isLow, useStorageInfo } from '../lib/storage';
 import { addDays, formatWeek } from '../../shared/stats.js';
+import { sir } from '../jarvis/manner';
 import { thisWeek, useReading } from '../lib/reading-stats';
 import { playRecap, recapView, seenRecap } from '../recap/data';
 import { SessionRow } from './History';
@@ -35,7 +36,7 @@ const greeting = () => {
 export function Home() {
   const comics = library.use((s) => s.comics);
   const sessions = library.use((s) => s.sessions);
-  const name = settings.use((s) => s.userName);
+  settings.use((s) => s.jarvisAddress + s.userName);
   const [storage] = useStorageInfo();
 
   const going = sortComics(comics.filter((c) => statusOf(c) === 'lendo'), 'lidos');
@@ -51,7 +52,7 @@ export function Home() {
       {hero ? (
         <>
           <Billboard slides={slides} />
-          <JarvisLine greeting={`${greeting()}${name ? `, ${name}` : ''}.`} text={remark(hero)} />
+          <JarvisLine greeting={`${greeting()}, ${sir()}.`} text={remark(hero)} />
           <RecapCall />
           <OnlyHere className="mx-5 mt-6 md:mx-9" />
           {storage && isLow(storage) && (
@@ -125,7 +126,7 @@ function Welcome() {
           </div>
         </div>
       </div>
-      <JarvisLine greeting={`${greeting()}.`} text="Sistemas prontos. Falta só a leitura." />
+      <JarvisLine greeting={`${greeting()}, ${sir()}.`} text="Sistemas prontos. Falta só a leitura." />
     </section>
   );
 }
@@ -133,9 +134,9 @@ function Welcome() {
 const remark = (c: Comic) => {
   const left = c.pageCount - c.lastPage - 1;
   const status = statusOf(c);
-  if (status === 'nova') return 'Esta ainda não foi aberta. Só um comentário.';
-  if (status === 'concluida') return 'Tudo lido por aqui. Hora de importar mais.';
-  return left <= 5 ? `Falta pouco: ${plural(left, 'página', 'páginas')} para o final.` : `Marquei a página ${c.lastPage + 1}. Quando quiser.`;
+  if (status === 'nova') return 'Esta permanece fechada. Apenas uma observação.';
+  if (status === 'concluida') return 'Tudo lido. Sugiro providenciar mais material.';
+  return left <= 5 ? `${left === 1 ? 'Resta' : 'Restam'} ${plural(left, 'página', 'páginas')}. Seria uma pena parar agora.` : `Marquei a página ${c.lastPage + 1}. Quando desejar.`;
 };
 
 /** Destaque da abertura: um painel por quadrinho, passado com o dedo. */
